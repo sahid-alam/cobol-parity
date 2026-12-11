@@ -1,0 +1,3 @@
+[submodule "spike/carddemo"]
+	path = spike/carddemo
+	url = https://github.com/aws-samples/aws-mainframe-modernization-carddemo.git

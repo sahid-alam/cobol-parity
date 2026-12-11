@@ -1,0 +1,11 @@
+.DS_Store
+# copyrighted Unisys manuals, team reference only
+research/manuals/
+# build output and test data
+spike/bin/
+spike/harness/*
+!spike/harness/*.cbl
+# ppt: keep only the Unisys PS01 content
+ppt/PS07_*
+ppt/CODERED'26 PPT Template.pptx.pdf
+ppt/CR'26 Round 2 Presentation Template.pptx
