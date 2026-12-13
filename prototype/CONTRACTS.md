@@ -24,7 +24,13 @@ Paths are relative to `prototype/` unless they start with `spike/`, which is `<r
 6. **Last-account quirk:** the main loop exits as soon as END-OF-FILE = 'Y', so `1050-UPDATE-ACCOUNT` never runs for the **last** account. Its balance and cycle credit/debit stay unchanged. The Java must reproduce this.
 7. **DEFAULT fallback:** a missing (group, type, cat) in DISCGRP gives status 23. It prints two DISPLAY lines and rereads with group `DEFAULT`.
 8. **Timestamps:** `YYYY-MM-DD-HH.MM.SS.cc0000` (26 bytes) in TRAN-ORIG-TS and TRAN-PROC-TS. Masked in the compare.
-9. **Line-sequential input:** lines shorter than the record are padded with spaces.
+9. **Line-sequential input:** lines shorter than the record are padded with spaces. A line longer than the record, or a full-length last line **without** a newline, gives status 06 and a spurious extra record, so every dataset file ends with `\n`. CR before LF is stripped.
+10. **DISPLAY formats:** group and PIC X items print raw bytes. Signed zoned prints digits plus a trailing sign with no decimal point (`00000001953-`, negative zero `0000-`). Unsigned zoned prints digits. Binary prints a sign plus digits padded by storage size (2 bytes → 5, 4 → 10, 8 → 20), so S9(9) COMP 999 prints `+0000000999`.
+11. **Abend path (CEE3ABD stub):** rc 16. stdout ends `ABENDING PROGRAM\n` then `ABEND +0000000999\n`, with no END line. libcob's implicit-CLOSE warnings go to stderr and are not compared. Output files keep what was written before the abend.
+12. **A non-zero rate whose interest truncates to zero still writes a transaction** (amount `00000000000`). ADD into WS-TOTAL-INT (S9(9)V99) also drops high-order digits. Accounts with no TCATBAL rows are never rewritten.
+13. **`-std=ibm` turns on arithmetic-osvs:** some intermediate results are truncated to the largest target/operand scale, depending on the expression's shape (`A/C*C` with C a field truncates `A/C`). CBACT04C's `(A*B)/1200` is unaffected: the final quotient keeps 38+ digits.
+14. **MOVE of a signed field must copy the sign as stored** (including negative zero). Translate `MOVE WS-MONTHLY-INT TO TRAN-AMT` with a byte copy or `Zoned.move`, not decode-then-encode.
+15. **Indexed (BDB):** REWRITE of a missing key returns 21. A duplicate alternate key on WRITE returns 00. `cobc -x` needs the driver as the first source file.
 
 ## 3. Program spec
 
@@ -46,7 +52,7 @@ out/<PROGRAM>/
   report.json  report.md             # from report.build_report, reads parse.json + results/*
 ```
 
-Datasets: `edge` (hand-made, every tag below) plus `seed-001` … `seed-NNN` (random, reproducible from the seed).
+Datasets: `edge` (hand-made), `edge-single` (single-record), `edge-empty` (empty-input), `abend-missing-default` (tag `abend-missing-default`), plus `seed-001` … `seed-NNN` (random, reproducible from the seed). `meta.json` also carries `cases` (tag, accounts, note) and `expected` (rc, transactions, accounts; hand-computed, verified against GnuCOBOL). `rc.txt` holds `"<rc>\n"`; `stderr.txt` is kept but never compared.
 
 Required edge tags: `trunc-boundary` (third decimal ≥ 5), `negative-balance`, `zero-rate`, `default-fallback`, `multi-category`, `overflow-monthly-int`, `overflow-balance`, `last-account`, `single-record`, `empty-input`.
 
@@ -104,6 +110,7 @@ Modules talk only through these functions and the §4 files. No module prints ex
   - `Str.delimitedBySize(Record, off, len, String... parts)`: STRING semantics; the target's tail is untouched.
   - `IndexedFile`: in-memory, key-ordered emulation loaded from line-sequential text. Supports `read(key)` → status `00`/`23`, `readAlt(altKey)` (first duplicate, insertion order), `rewrite`, sequential `next()`, and `writeFixed(Path)` in key order.
   - `LineSeq` reader, `FixedWriter`.
+- As built (package B): `read`/`readAlt`/`next` take a `Record into` and copy only on status 00; `next` gives 00, then 10, then 46; `sizeError(v, intDigits, scale, rounded)`; extras `IndexedFile.write`, `Display` (DISPLAY-exact formatting), `Zoned.move`, `Record.moveZoned`, `Num.div` (= cob_decimal_div), `Num.align` (osvs intermediate truncation). Text is ISO-8859-1 throughout.
 - Every runtime method has JUnit tests. Expected values come from GnuCOBOL itself: a probe COBOL program's output is checked in as a golden file, not hand-computed.
 - Translated programs carry `// RULE <id>` comments that tie the code to the rule ids in `parse.json`.
 
