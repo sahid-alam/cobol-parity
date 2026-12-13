@@ -9,11 +9,11 @@ import java.util.Arrays;
  * <p>A new record is all low-values (0x00), like WORKING-STORAGE without VALUE under GnuCOBOL (fact
  * 5). Field methods take the field's offset and length in bytes, as in the copybook layout.
  */
-public final class Record {
+public final class CobRecord {
   private final byte[] data;
 
   /** A record of {@code length} low-value bytes. */
-  public Record(int length) {
+  public CobRecord(int length) {
     data = new byte[length];
   }
 
@@ -41,7 +41,7 @@ public final class Record {
   }
 
   /** Group MOVE from another record. */
-  public void copyFrom(Record src) {
+  public void copyFrom(CobRecord src) {
     copyFrom(src.data);
   }
 
@@ -101,12 +101,23 @@ public final class Record {
       int len,
       int scale,
       boolean signed,
-      Record src,
+      CobRecord src,
       int srcOff,
       int srcLen,
       int srcScale,
       boolean srcSigned) {
     Zoned.move(src.data, srcOff, srcLen, srcScale, srcSigned, data, off, len, scale, signed);
+  }
+
+  /**
+   * {@code MOVE alpha-field TO field} where the source is PIC X and the target zoned, see {@link
+   * Zoned#moveFromAlpha} (field sources only; a digit-only literal goes through {@link
+   * Zoned#move(byte[], int, int, int, boolean, java.math.BigDecimal)}).
+   *
+   * @param src the PIC X field's bytes
+   */
+  public void moveFromAlpha(int off, int len, int scale, boolean signed, byte[] src) {
+    Zoned.moveFromAlpha(src, 0, src.length, data, off, len, scale, signed);
   }
 
   /**

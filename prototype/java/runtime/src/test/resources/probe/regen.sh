@@ -98,10 +98,10 @@ done
 
 CASES=cases.txt "$build/arith" > arith.golden
 "$build/misc" > misc.golden
-LSFILE=lineseq.txt IXIN=indexed.txt IXFILE="$build/ix.dat" "$build/files" > files.golden
+LSFILE=lineseq.txt IXIN=indexed.txt IXFILE="$build/ix.dat" IXUFILE="$build/ixu.dat" "$build/files" > files.golden
 : > lineseq-bad.golden
 for f in bad-long.txt bad-exact-no-newline.txt bad-cr.txt bad-ctrl.txt; do
-  rm -f "$build"/ix.dat*
-  LSFILE="$f" IXIN=indexed.txt IXFILE="$build/ix.dat" "$build/files" | grep '^LS' | sed "s|^|$f |" >> lineseq-bad.golden
+  rm -f "$build"/ix.dat* "$build"/ixu.dat*
+  LSFILE="$f" IXIN=indexed.txt IXFILE="$build/ix.dat" IXUFILE="$build/ixu.dat" "$build/files" | grep '^LS' | sed "s|^|$f |" >> lineseq-bad.golden
 done
 echo "golden files regenerated: $(wc -l < arith.golden) arithmetic cases"

@@ -23,6 +23,7 @@ class MiscProbeTest {
     zonedMoves();
     alphaAndString();
     osvsAlignment();
+    alphaToNumeric();
 
     Map<String, String> golden = new TreeMap<>();
     for (String line : Golden.lines("misc.golden")) {
@@ -53,7 +54,7 @@ class MiscProbeTest {
     put("DB10", Display.binary(12345, 4, false));
     put("DB11", Display.binary(-999999999, 4, true));
 
-    Record mix = new Record(11);
+    CobRecord mix = new CobRecord(11);
     mix.putAlpha(0, 3, "AB");
     Zoned.move(mix.bytes(), 3, 6, 2, true, new BigDecimal("-12.34"));
     put("DG1", Display.bytes(mix));
@@ -85,7 +86,7 @@ class MiscProbeTest {
     put("MZ14", fieldMove(moved(9, 2, true, "-19.53"), 2, true, 4, 2, true));
     put("MZ15", fieldMove(moved(9, 2, true, "987654.32"), 2, true, 3, 1, true));
 
-    Record counter = new Record(6);
+    CobRecord counter = new CobRecord(6);
     counter.putUnsigned(0, 6, 999998);
     counter.putUnsigned(0, 6, counter.getUnsigned(0, 6) + 1);
     put("AU1", counter.copyOut());
@@ -110,10 +111,10 @@ class MiscProbeTest {
     Alpha.move(x6, 0, 6, moved(4, 0, false, "5"));
     put("MA5", x6);
 
-    Record t16 = new Record(16);
+    CobRecord t16 = new CobRecord(16);
     Str.delimitedBySize(t16, 0, 16, "2022071800", Alpha.get(moved(6, 0, false, "1"), 0, 6));
     put("SS1", t16.copyOut());
-    Record t30 = new Record(30);
+    CobRecord t30 = new CobRecord(30);
     Str.delimitedBySize(t30, 0, 30, "Int. for a/c ", Alpha.get(moved(11, 0, false, "1"), 0, 11));
     put("SS2", t30.copyOut());
     put("SS3", string(15, "ABCDEFGHIJ", "KLMNOPQRST"));
@@ -123,6 +124,65 @@ class MiscProbeTest {
   }
 
   /** Intermediate truncation scales other than 2 (see the Num class comment). */
+  /** MOVE PIC X TO 9(4) and TO S9(4)V99; must match the cases list in misc.cbl, in order. */
+  private void alphaToNumeric() {
+    String[] cases = {
+      "42",
+      "1234567",
+      " 12 ",
+      "AB12",
+      "05",
+      " ",
+      "-12",
+      "+12",
+      "1.5",
+      "12.34.5",
+      "1,234",
+      "-0",
+      "  -7.25",
+      "9876.54321",
+      "12 34",
+      "1-2",
+      ".5",
+      "-",
+      "123456789012"
+    };
+    for (int i = 0; i < cases.length; i++) {
+      byte[] src = new byte[12];
+      Alpha.move(src, 0, 12, cases[i]); // the X(12) source field, space padded
+      put(String.format("%-5s", "MX" + (i + 1)), fromAlpha(src)); // LBL is PIC X(5)
+    }
+    put("MX0  ", fromAlpha(new byte[12])); // low-values
+
+    // Alphanumeric literals: a digit-only one behaves like the numeric literal.
+    put("ML1", s(moved(4, 0, false, "05")) + "|" + s(moved(4, 2, true, "05")));
+    put("ML2", s(moved(4, 0, false, "1234567")) + "|" + s(moved(4, 2, true, "1234567")));
+    // Not emulated, pinned here: cobc copies a same-length literal raw into PIC 9(4).
+    put("ML3", " 12 |" + fromAlpha(b(" 12 ")).substring(5));
+
+    byte[] negZero = new byte[6];
+    Zoned.move(negZero, 0, 6, 2, true, "-0");
+    put("MN1", negZero); // MOVE -0
+    put("MN2", negZero); // VALUE -0
+  }
+
+  /** {@code N4 '|' N42} after MOVE src TO N4, MOVE src TO N42. */
+  private static String fromAlpha(byte[] src) {
+    CobRecord out = new CobRecord(11);
+    out.moveFromAlpha(0, 4, 0, false, src);
+    out.putAlpha(4, 1, "|");
+    Zoned.moveFromAlpha(src, 0, src.length, out.bytes(), 5, 6, 2, true);
+    return s(out.bytes());
+  }
+
+  private static String s(byte[] b) {
+    return new String(b, StandardCharsets.ISO_8859_1);
+  }
+
+  private static byte[] b(String s) {
+    return s.getBytes(StandardCharsets.ISO_8859_1);
+  }
+
   private void osvsAlignment() {
     BigDecimal a = new BigDecimal("1.00");
     BigDecimal b = new BigDecimal("1.00");

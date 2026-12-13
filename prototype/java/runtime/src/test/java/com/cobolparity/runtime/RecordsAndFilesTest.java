@@ -17,7 +17,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Edge cases of Record, Str, LineSeq, FixedWriter and IndexedFile. */
+/** Edge cases of CobRecord, Str, LineSeq, FixedWriter and IndexedFile. */
 class RecordsAndFilesTest {
   @TempDir Path tmp;
 
@@ -37,7 +37,7 @@ class RecordsAndFilesTest {
 
   @Test
   void recordStartsAsLowValuesWithTypedFields() {
-    Record r = new Record(20);
+    CobRecord r = new CobRecord(20);
     assertArrayEquals(new byte[20], r.bytes());
     r.putAlpha(0, 5, "AB");
     r.putZoned(5, 6, 2, true, new BigDecimal("-12.345"));
@@ -53,19 +53,19 @@ class RecordsAndFilesTest {
 
   @Test
   void zonedMoveKeepsNegativeZeroWhereDecodeEncodeLosesIt() {
-    Record src = new Record(11);
+    CobRecord src = new CobRecord(11);
     src.putAlpha(0, 11, "0000000000p"); // -1000000000.00 after high-order truncation
-    Record viaMove = new Record(11);
+    CobRecord viaMove = new CobRecord(11);
     viaMove.moveZoned(0, 11, 2, true, src, 0, 11, 2, true);
     assertEquals("0000000000p", viaMove.getAlpha(0, 11)); // GnuCOBOL MOVE (misc probe MZ8)
-    Record viaValue = new Record(11);
+    CobRecord viaValue = new CobRecord(11);
     viaValue.putZoned(0, 11, 2, true, src.getZoned(0, 11, 2, true));
     assertEquals("00000000000", viaValue.getAlpha(0, 11)); // the value alone has no sign
   }
 
   @Test
   void putAlphaBytesAndLength() {
-    Record r = new Record(6);
+    CobRecord r = new CobRecord(6);
     assertEquals(6, r.length());
     r.putAlpha(1, 4, new byte[] {0, (byte) 0xE9});
     assertArrayEquals(new byte[] {0, 0, (byte) 0xE9, ' ', ' ', 0}, r.bytes());
@@ -75,7 +75,7 @@ class RecordsAndFilesTest {
   void displayLineWritesRawBytesAndOneNewline() {
     ByteArrayOutputStream sink = new ByteArrayOutputStream();
     PrintStream out = new PrintStream(sink, false, StandardCharsets.UTF_8);
-    Record group = new Record(2);
+    CobRecord group = new CobRecord(2);
     group.bytes()[1] = (byte) 0xE9;
     Display.line(out, "A:", group, new byte[] {'z'});
     Display.line(out);
@@ -94,12 +94,12 @@ class RecordsAndFilesTest {
 
   @Test
   void groupMovePadsAndTruncates() {
-    Record r = new Record(6);
+    CobRecord r = new CobRecord(6);
     r.copyFrom(b("abc"));
     assertEquals("abc   ", s(r.copyOut()));
     r.copyFrom(b("abcdefgh"));
     assertEquals("abcdef", s(r.copyOut()));
-    Record other = new Record(6);
+    CobRecord other = new CobRecord(6);
     other.copyFrom(r);
     assertArrayEquals(r.bytes(), other.bytes());
     r.fill((byte) ' ');
@@ -108,7 +108,7 @@ class RecordsAndFilesTest {
 
   @Test
   void stringLeavesTailUntouchedAndReportsOverflow() {
-    Record r = new Record(10);
+    CobRecord r = new CobRecord(10);
     assertFalse(Str.delimitedBySize(r, 2, 6, "AB", "CD"));
     assertArrayEquals(new byte[] {0, 0, 'A', 'B', 'C', 'D', 0, 0, 0, 0}, r.bytes());
     assertFalse(Str.delimitedBySize(r, 2, 6, "ABCDEF"));
@@ -137,7 +137,7 @@ class RecordsAndFilesTest {
     Path out = tmp.resolve("f.out");
     try (FixedWriter w = new FixedWriter(out, 3)) {
       w.write(b("abc"));
-      Record r = new Record(3);
+      CobRecord r = new CobRecord(3);
       w.write(r);
       assertThrows(IllegalArgumentException.class, () -> w.write(b("ab")));
     }
@@ -147,7 +147,7 @@ class RecordsAndFilesTest {
   @Test
   void emptyIndexedFile() throws IOException {
     IndexedFile ix = IndexedFile.load(file(""), 5, 0, 2);
-    Record area = new Record(5);
+    CobRecord area = new CobRecord(5);
     assertEquals(0, ix.size());
     assertEquals("23", ix.read(b("AA"), area));
     assertEquals("10", ix.next(area));
@@ -161,7 +161,7 @@ class RecordsAndFilesTest {
   @Test
   void indexedFileReadsRewritesAndUnloadsInKeyOrder() throws IOException {
     IndexedFile ix = IndexedFile.load(file("B1x11\nA2x22\nC3y33\nD4x44\n"), 5, 0, 2, 2, 1);
-    Record area = new Record(5);
+    CobRecord area = new CobRecord(5);
     area.copyFrom(b("-----"));
     assertEquals("23", ix.read(b("ZZ"), area));
     assertEquals("-----", s(area.bytes())); // unchanged on 23
@@ -186,7 +186,7 @@ class RecordsAndFilesTest {
   @Test
   void sequentialReadSeesRewritesDuringTheScan() throws IOException {
     IndexedFile ix = IndexedFile.load(file("A1\nB1\nC1\n"), 2, 0, 1);
-    Record area = new Record(2);
+    CobRecord area = new CobRecord(2);
     assertEquals("00", ix.next(area));
     assertEquals("00", ix.rewrite(b("B2")));
     assertEquals("00", ix.next(area));
@@ -201,6 +201,10 @@ class RecordsAndFilesTest {
     IllegalArgumentException e =
         assertThrows(IllegalArgumentException.class, () -> IndexedFile.load(dup, 2, 0, 1));
     assertTrue(e.getMessage().contains("record 2"), e.getMessage());
+    Path dupAlt = file("A1x\nB2x\n");
+    assertEquals(2, IndexedFile.load(dupAlt, 3, 0, 2, 2, 1).size()); // WITH DUPLICATES
+    assertThrows(
+        IllegalArgumentException.class, () -> IndexedFile.load(dupAlt, 3, 0, 2, 2, 1, false));
     assertThrows(IllegalArgumentException.class, () -> new IndexedFile(4, 2, 3));
     assertThrows(IllegalArgumentException.class, () -> new IndexedFile(4, 0, 2, 3, 2));
   }

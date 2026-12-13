@@ -36,8 +36,12 @@ import java.math.RoundingMode;
  *   <li>{@code 2 * (A / B)}: {@code TWO.multiply(align(div(a, b), dmax))}.
  * </ul>
  *
- * Other shapes (exponentiation, nested parentheses, decimal literals) follow from the cobc source
- * but are not probed; add a probe case before relying on one.
+ * Other shapes (deeper nesting, decimal literals) follow from the cobc source but are not probed;
+ * add a probe case before relying on one.
+ *
+ * <p><b>Unsupported:</b> exponentiation ({@code **}) and numeric literals of more than 18 digits.
+ * cobc 3.2 does not follow the rules above for them (review probes), and this class has no
+ * emulation; a translator must refuse such expressions rather than approximate them.
  */
 public final class Num {
   /** GnuCOBOL's {@code COB_MAX_DIGITS}: extra decimals kept by a division. */

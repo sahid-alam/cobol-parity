@@ -58,7 +58,7 @@ class FilesProbeTest {
     for (byte[] rec : LineSeq.read(Golden.path("indexed.txt"), 12)) {
       out.add("W " + ix.write(rec) + " " + text(rec));
     }
-    Record area = new Record(12);
+    CobRecord area = new CobRecord(12);
     readKey(ix, area, out, "K003");
     readKey(ix, area, out, "K009");
     readKey(ix, area, out, "k002");
@@ -89,6 +89,19 @@ class FilesProbeTest {
     } while (status.equals("00"));
     out.add(seq(ix.next(area), area));
 
+    // Unique alternate key (no WITH DUPLICATES).
+    IndexedFile ixu = new IndexedFile(8, 0, 4, 4, 3, false);
+    for (String rec : List.of("U001AAAa", "U002BBBb", "U003AAAc")) {
+      out.add("UW " + rec + " " + ixu.write(bytes(rec)));
+    }
+    for (String rec : List.of("U002AAAx", "U001AAAy", "U002CCCz")) {
+      out.add("URW " + rec + " " + ixu.rewrite(bytes(rec)));
+    }
+    out.add("UW U003AAAc " + ixu.write(bytes("U003AAAc")));
+    CobRecord u = new CobRecord(8);
+    out.add("URA BBB " + ixu.readAlt(bytes("BBB"), u));
+    out.add("URA AAA " + ixu.readAlt(bytes("AAA"), u) + " " + text(u.bytes()));
+
     List<String> golden =
         Golden.lines("files.golden").stream().filter(l -> !l.startsWith("LS ")).toList();
     assertEquals(golden, out);
@@ -100,12 +113,12 @@ class FilesProbeTest {
     assertFalse(new String(Files.readAllBytes(fixed), StandardCharsets.ISO_8859_1).contains("\n"));
   }
 
-  private static void readKey(IndexedFile ix, Record area, List<String> out, String key) {
+  private static void readKey(IndexedFile ix, CobRecord area, List<String> out, String key) {
     String status = ix.read(bytes(key), area);
     out.add("RK " + key + " " + status + (status.equals("00") ? " " + text(area.bytes()) : ""));
   }
 
-  private static void readAlt(IndexedFile ix, Record area, List<String> out, String key) {
+  private static void readAlt(IndexedFile ix, CobRecord area, List<String> out, String key) {
     String status = ix.readAlt(bytes(key), area);
     out.add("RA " + key + " " + status + (status.equals("00") ? " " + text(area.bytes()) : ""));
   }
@@ -114,7 +127,7 @@ class FilesProbeTest {
     out.add("RW " + rec + " " + ix.rewrite(bytes(rec)));
   }
 
-  private static String seq(String status, Record area) {
+  private static String seq(String status, CobRecord area) {
     return "S " + status + (status.equals("00") ? " " + text(area.bytes()) : "");
   }
 

@@ -3,6 +3,7 @@ package com.cobolparity.runtime;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.math.RoundingMode;
+import java.util.Arrays;
 
 /**
  * Zoned decimal (USAGE DISPLAY numeric) on a byte buffer, as GnuCOBOL 3.2 stores it on ASCII.
@@ -11,7 +12,21 @@ import java.math.RoundingMode;
  * unsigned value is plain digits. A negative value adds 0x40 to the last digit: {@code '0'..'9'}
  * becomes {@code 'p'..'y'}, so -12.34 in S9(4)V99 is {@code 00123t} (CONTRACTS fact 1). EBCDIC
  * overpunch ({@code '{'}, {@code 'A'..'I'}, {@code '}'}, {@code 'J'..'R'}) is not a GnuCOBOL ASCII
- * encoding and is rejected (fact 2).
+ * encoding and is rejected (fact 2), as is any other non-digit byte: invalid numeric data throws by
+ * design, so it surfaces as an rc/output mismatch instead of a silent difference.
+ *
+ * <p><b>Two store semantics; pick by COBOL statement.</b>
+ *
+ * <ul>
+ *   <li><b>MOVE rules</b>: {@link #move} (field or numeric literal source), {@link #moveFromAlpha}
+ *       (PIC X source), {@link CobRecord#moveZoned}. Digits are aligned and truncated; the source
+ *       sign is copied even when only zeros remain (negative zero). {@code MOVE WS-MONTHLY-INT TO
+ *       TRAN-AMT} must use one of these (or a byte copy), never decode-then-encode.
+ *   <li><b>Arithmetic store rules</b>: {@link #encode}, {@link CobRecord#putZoned}, for the result
+ *       of COMPUTE, ADD, SUBTRACT, MULTIPLY, DIVIDE. The sign is taken after the low-order
+ *       truncation or rounding, so -0.04 stored in S9(3)V9 is positive {@code 0000}; it is taken
+ *       before the high-order truncation, so -1000 is negative {@code 000p}.
+ * </ul>
  */
 public final class Zoned {
   private Zoned() {}
@@ -105,12 +120,106 @@ public final class Zoned {
 
   /**
    * MOVE of a numeric literal (or any decimal value treated as a MOVE source) to a zoned field:
-   * like {@link #move}, so a negative literal keeps its sign even when truncation leaves only
-   * zeros.
+   * like {@link #move}, so a negative literal keeps its sign even when truncation leaves only zeros
+   * ({@code MOVE -0.001} to S9(4)V99 is {@code 00000p}). A digit-only alphanumeric literal ({@code
+   * MOVE '05' TO PIC 9(4)}) behaves the same: {@code move(..., new BigDecimal("05"))} gives {@code
+   * 0005}. For {@code MOVE -0} or {@code VALUE -0}, which BigDecimal cannot express, use {@link
+   * #move(byte[], int, int, int, boolean, String)}.
    */
   public static void move(byte[] dst, int off, int len, int scale, boolean signed, BigDecimal v) {
     BigInteger digits = v.abs().setScale(scale, RoundingMode.DOWN).unscaledValue();
     write(dst, off, len, digits, signed && v.signum() < 0);
+  }
+
+  /**
+   * MOVE of a numeric literal given as its COBOL text, e.g. {@code "-0"} or {@code "-12.34"}: as
+   * {@link #move(byte[], int, int, int, boolean, BigDecimal)}, but the sign comes from the text, so
+   * {@code MOVE -0} and {@code VALUE -0} give a negative zero ({@code 00000p} in S9(4)V99), as
+   * GnuCOBOL does.
+   */
+  public static void move(
+      byte[] dst, int off, int len, int scale, boolean signed, String numericLiteral) {
+    BigDecimal v = new BigDecimal(numericLiteral);
+    BigInteger digits = v.abs().setScale(scale, RoundingMode.DOWN).unscaledValue();
+    write(dst, off, len, digits, signed && numericLiteral.startsWith("-"));
+  }
+
+  /**
+   * MOVE of an alphanumeric (PIC X) <em>field</em> to a zoned field, exactly as GnuCOBOL's runtime
+   * {@code cob_move_alphanum_to_display}:
+   *
+   * <ol>
+   *   <li>The target starts as zeros. Leading white space (space, tab, LF, VT, FF, CR) is skipped,
+   *       then one optional {@code +} or {@code -}.
+   *   <li>The digits before the first {@code .} form the integer part, right-aligned in the target
+   *       (high-order digits beyond the target dropped); the following digits fill the decimals
+   *       left to right until the target ends. Spaces and {@code ,} between digits are ignored.
+   *   <li>Any other byte, or a second {@code .}, before the target is full makes the result all
+   *       zeros, positive. A {@code -} gives a negative sign (even on zero) when the target is
+   *       signed.
+   * </ol>
+   *
+   * Examples (probe): {@code '42'} to 9(4) is {@code 0042}, to S9(4)V99 {@code 004200}; {@code
+   * '1234567'} to 9(4) is {@code 4567}; {@code ' 12 '} is {@code 0012}; {@code 'AB12'} and
+   * low-values are {@code 0000}.
+   *
+   * <p><b>Field sources only.</b> cobc compiles an alphanumeric <em>literal</em> source at compile
+   * time with different rules ({@code MOVE ' 12 ' TO PIC 9(4)} copies the four bytes raw, {@code
+   * MOVE 'AB' TO PIC 9(4)} gives {@code 00AB}). A digit-only literal is safe through {@link
+   * #move(byte[], int, int, int, boolean, BigDecimal)}; translators must refuse any other
+   * alphanumeric literal moved to a numeric field. DECIMAL-POINT IS COMMA is not supported.
+   */
+  public static void moveFromAlpha(
+      byte[] src, int srcOff, int srcLen, byte[] dst, int off, int len, int scale, boolean signed) {
+    byte[] out = new byte[len];
+    Arrays.fill(out, (byte) '0');
+    int s = srcOff;
+    int end = srcOff + srcLen;
+    while (s < end && isSpace(src[s])) {
+      s++;
+    }
+    boolean negative = false;
+    if (s < end && (src[s] == '+' || src[s] == '-')) {
+      negative = src[s] == '-';
+      s++;
+    }
+    int count = 0;
+    for (int p = s; p < end && src[p] != '.'; p++) {
+      if (isDigit(src[p])) {
+        count++;
+      }
+    }
+    int intSize = len - scale;
+    int d = 0;
+    if (count < intSize) {
+      d = intSize - count;
+    } else {
+      for (; count > intSize; count--) { // drop high-order integer digits
+        while (!isDigit(src[s])) {
+          s++;
+        }
+        s++;
+      }
+    }
+    int points = 0;
+    for (; s < end && d < len; s++) {
+      byte b = src[s];
+      if (isDigit(b)) {
+        out[d++] = b;
+      } else if ((b == '.' && points++ > 0) || (b != '.' && !isSpace(b) && b != ',')) {
+        Arrays.fill(dst, off, off + len, (byte) '0'); // invalid source: zero, positive
+        return;
+      }
+    }
+    System.arraycopy(out, 0, dst, off, len);
+    if (signed && negative) {
+      dst[off + len - 1] += 0x40;
+    }
+  }
+
+  /** C {@code isspace} in the C locale. */
+  private static boolean isSpace(byte b) {
+    return b == ' ' || (b >= '\t' && b <= '\r');
   }
 
   private static void write(byte[] buf, int off, int len, BigInteger magnitude, boolean negative) {

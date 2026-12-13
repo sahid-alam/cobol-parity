@@ -35,7 +35,7 @@ public final class FixedWriter implements AutoCloseable {
   }
 
   /** WRITE ... FROM a record buffer. */
-  public void write(Record record) throws IOException {
+  public void write(CobRecord record) throws IOException {
     write(record.bytes());
   }
 

@@ -16,11 +16,11 @@ public final class Str {
    *     contributes its digit bytes)
    * @return whether ON OVERFLOW would fire (some part did not fit)
    */
-  public static boolean delimitedBySize(Record target, int off, int len, String... parts) {
+  public static boolean delimitedBySize(CobRecord target, int off, int len, String... parts) {
     return delimitedBySize(target.bytes(), off, len, parts);
   }
 
-  /** As {@link #delimitedBySize(Record, int, int, String...)} on a raw buffer. */
+  /** As {@link #delimitedBySize(CobRecord, int, int, String...)} on a raw buffer. */
   public static boolean delimitedBySize(byte[] target, int off, int len, String... parts) {
     int pos = 0;
     for (String part : parts) {

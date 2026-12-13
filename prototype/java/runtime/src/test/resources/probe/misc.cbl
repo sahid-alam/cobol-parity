@@ -57,6 +57,14 @@
           05 Z3      PIC S9(9)V999.
        01 G-R4.
           05 Z4      PIC S9(9)V9999.
+       01 SRC        PIC X(12).
+       01 LBL        PIC X(5).
+       01 G-N4.
+          05 N4      PIC 9(4).
+       01 G-N42.
+          05 N42     PIC S9(4)V99.
+       01 G-V0.
+          05 V0      PIC S9(4)V99 VALUE -0.
        PROCEDURE DIVISION.
       *> DISPLAY of elementary numeric DISPLAY items
            MOVE -19.53 TO S92
@@ -190,4 +198,40 @@
       *> MD3: dmax 3 (target) -> 1/7000 kept as 0.000
            COMPUTE Z3 = OA / OC * OC
            DISPLAY 'MD3:' G-R3
+      *> MOVE alphanumeric field (X(12), space padded) TO numeric
+           MOVE 'MX1' TO LBL MOVE '42' TO SRC PERFORM MOVE-X
+           MOVE 'MX2' TO LBL MOVE '1234567' TO SRC PERFORM MOVE-X
+           MOVE 'MX3' TO LBL MOVE ' 12 ' TO SRC PERFORM MOVE-X
+           MOVE 'MX4' TO LBL MOVE 'AB12' TO SRC PERFORM MOVE-X
+           MOVE 'MX5' TO LBL MOVE '05' TO SRC PERFORM MOVE-X
+           MOVE 'MX6' TO LBL MOVE ' ' TO SRC PERFORM MOVE-X
+           MOVE 'MX7' TO LBL MOVE '-12' TO SRC PERFORM MOVE-X
+           MOVE 'MX8' TO LBL MOVE '+12' TO SRC PERFORM MOVE-X
+           MOVE 'MX9' TO LBL MOVE '1.5' TO SRC PERFORM MOVE-X
+           MOVE 'MX10' TO LBL MOVE '12.34.5' TO SRC PERFORM MOVE-X
+           MOVE 'MX11' TO LBL MOVE '1,234' TO SRC PERFORM MOVE-X
+           MOVE 'MX12' TO LBL MOVE '-0' TO SRC PERFORM MOVE-X
+           MOVE 'MX13' TO LBL MOVE '  -7.25' TO SRC PERFORM MOVE-X
+           MOVE 'MX14' TO LBL MOVE '9876.54321' TO SRC PERFORM MOVE-X
+           MOVE 'MX15' TO LBL MOVE '12 34' TO SRC PERFORM MOVE-X
+           MOVE 'MX16' TO LBL MOVE '1-2' TO SRC PERFORM MOVE-X
+           MOVE 'MX17' TO LBL MOVE '.5' TO SRC PERFORM MOVE-X
+           MOVE 'MX18' TO LBL MOVE '-' TO SRC PERFORM MOVE-X
+           MOVE 'MX19' TO LBL MOVE '123456789012' TO SRC PERFORM MOVE-X
+           MOVE LOW-VALUES TO SRC MOVE 'MX0' TO LBL PERFORM MOVE-X
+      *> MOVE alphanumeric literal TO numeric
+           MOVE '05' TO N4 MOVE '05' TO N42
+           DISPLAY 'ML1:' G-N4 '|' G-N42
+           MOVE '1234567' TO N4 MOVE '1234567' TO N42
+           DISPLAY 'ML2:' G-N4 '|' G-N42
+           MOVE ' 12 ' TO N4 MOVE ' 12 ' TO N42
+           DISPLAY 'ML3:' G-N4 '|' G-N42
+      *> MOVE -0 and VALUE -0
+           MOVE -0 TO N42
+           DISPLAY 'MN1:' G-N42
+           DISPLAY 'MN2:' G-V0
            STOP RUN.
+       MOVE-X.
+           MOVE SRC TO N4
+           MOVE SRC TO N42
+           DISPLAY LBL ':' G-N4 '|' G-N42.

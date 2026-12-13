@@ -15,6 +15,11 @@
                RECORD KEY IS IX-K
                ALTERNATE RECORD KEY IS IX-AK WITH DUPLICATES
                FILE STATUS IS IX-FS.
+           SELECT IXU-FILE ASSIGN TO IXUFILE
+               ORGANIZATION INDEXED ACCESS DYNAMIC
+               RECORD KEY IS IXU-K
+               ALTERNATE RECORD KEY IS IXU-AK
+               FILE STATUS IS IX-FS.
        DATA DIVISION.
        FILE SECTION.
        FD LS-FILE.
@@ -26,6 +31,11 @@
           05 IX-K    PIC X(4).
           05 IX-AK   PIC X(3).
           05 IX-D    PIC X(5).
+       FD IXU-FILE.
+       01 IXU-REC.
+          05 IXU-K   PIC X(4).
+          05 IXU-AK  PIC X(3).
+          05 IXU-D   PIC X(1).
        WORKING-STORAGE SECTION.
        01 LS-FS      PIC XX.
        01 IN-FS      PIC XX.
@@ -88,6 +98,29 @@
            READ IX-FILE NEXT RECORD
            PERFORM SHOW-SEQ
            CLOSE IX-FILE
+      *> U... unique alternate key (no WITH DUPLICATES)
+           OPEN OUTPUT IXU-FILE
+           MOVE 'U001AAAa' TO IXU-REC WRITE IXU-REC
+           DISPLAY 'UW ' IXU-REC ' ' IX-FS
+           MOVE 'U002BBBb' TO IXU-REC WRITE IXU-REC
+           DISPLAY 'UW ' IXU-REC ' ' IX-FS
+           MOVE 'U003AAAc' TO IXU-REC WRITE IXU-REC
+           DISPLAY 'UW ' IXU-REC ' ' IX-FS
+           CLOSE IXU-FILE
+           OPEN I-O IXU-FILE
+           MOVE 'U002AAAx' TO IXU-REC REWRITE IXU-REC
+           DISPLAY 'URW ' IXU-REC ' ' IX-FS
+           MOVE 'U001AAAy' TO IXU-REC REWRITE IXU-REC
+           DISPLAY 'URW ' IXU-REC ' ' IX-FS
+           MOVE 'U002CCCz' TO IXU-REC REWRITE IXU-REC
+           DISPLAY 'URW ' IXU-REC ' ' IX-FS
+           MOVE 'U003AAAc' TO IXU-REC WRITE IXU-REC
+           DISPLAY 'UW ' IXU-REC ' ' IX-FS
+           MOVE 'BBB' TO IXU-AK READ IXU-FILE KEY IS IXU-AK
+           DISPLAY 'URA BBB ' IX-FS
+           MOVE 'AAA' TO IXU-AK READ IXU-FILE KEY IS IXU-AK
+           DISPLAY 'URA AAA ' IX-FS ' ' IXU-REC
+           CLOSE IXU-FILE
            STOP RUN.
        READ-KEY.
            MOVE W-KEY TO IX-K

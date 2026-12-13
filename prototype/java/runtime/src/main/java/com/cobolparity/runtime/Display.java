@@ -42,7 +42,7 @@ public final class Display {
   /**
    * The bytes of a DISPLAY's items, concatenated: a {@code String} as ISO-8859-1 (literals, values
    * from {@link Alpha#get}, {@link #zoned} or {@link #binary}), a {@code byte[]} raw, a {@link
-   * Record} as its raw bytes (a group item).
+   * CobRecord} as its raw bytes (a group item).
    */
   public static byte[] bytes(Object... parts) {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -51,10 +51,10 @@ public final class Display {
           switch (part) {
             case String s -> s.getBytes(StandardCharsets.ISO_8859_1);
             case byte[] raw -> raw;
-            case Record r -> r.bytes();
+            case CobRecord r -> r.bytes();
             default ->
                 throw new IllegalArgumentException(
-                    "DISPLAY part must be String, byte[] or Record: " + part.getClass());
+                    "DISPLAY part must be String, byte[] or CobRecord: " + part.getClass());
           };
       out.write(b, 0, b.length);
     }
