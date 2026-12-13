@@ -45,7 +45,7 @@ def acct(bal=b"00000001000{") -> bytes:
 
 def run(tmp: Path, side: str, transact: list[bytes], accts: list[bytes], stdout=b"A\nB\n", rc=0):
     d = tmp / side.replace(":", "-")
-    d.mkdir()
+    d.mkdir(parents=True)
     (d / "transact.out").write_bytes(b"".join(transact))
     (d / "acct.out").write_bytes(b"".join(accts))
     (d / "stdout.txt").write_bytes(stdout)
@@ -124,8 +124,9 @@ def test_stdout_line_difference(tmp_path, fake_layout):
     assert [(d.file, d.record, d.cobol, d.java) for d in c.diffs] == [
         ("stdout", 1, "B", "X"),
         ("stdout", 2, "C", ""),
-        ("stdout", 3, "", ""),  # COBOL has a final newline after C; Java has no line there
     ]
+    (d,) = pair(tmp_path / "2", [], [], cob_stdout=b"A\n", jav_stdout=b"A").diffs
+    assert (d.record, d.cobol, d.java) == (0, "A", "A")  # only the final newline differs
 
 
 def test_rc_mismatch(tmp_path, fake_layout):
@@ -167,10 +168,11 @@ def test_reference_matches_cobol_on_every_dataset(tmp_path, monkeypatch):
     comparisons = compare.verify(P)
     by_name = {c.dataset: c for c in comparisons}
     assert {"edge", "edge-single", "edge-empty", "abend-missing-default"} <= set(by_name)
-    assert len(by_name) == 7
+    assert sorted(by_name) == paths.datasets(P)
     for c in comparisons:
         assert c.ok, (c.dataset, c.diffs[:3], c.files)
-    assert comparisons[-1].dataset == "abend-missing-default"  # abend datasets come last
+    abends = [compare.is_abend(P, c.dataset) for c in comparisons]
+    assert abends == sorted(abends) and any(abends)  # abend datasets come last
     abend = by_name["abend-missing-default"]
     assert abend.rc_cobol == abend.rc_java == 16
     assert abend.files["transact"].records_java == 1 and abend.files["acctdata"].records_java == 2

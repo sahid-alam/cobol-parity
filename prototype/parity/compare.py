@@ -100,13 +100,20 @@ def _record_diffs(
     return sorted(out, key=lambda d: d.offset)
 
 
+def _lines(data: bytes) -> list[bytes]:
+    """DISPLAY lines with their newline; a last line without one is kept as is."""
+    parts = data.split(b"\n")
+    return [p + b"\n" for p in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+
 def _stdout_diffs(cob: bytes, jav: bytes) -> list[FieldDiff]:
-    a, b = cob.split(b"\n"), jav.split(b"\n")
+    a, b = _lines(cob), _lines(jav)
     out = []
     for i in range(max(len(a), len(b))):
-        x = a[i] if i < len(a) else b""
+        x = a[i] if i < len(a) else b""  # a missing line compares as empty
         y = b[i] if i < len(b) else b""
-        if i >= len(a) or i >= len(b) or x != y:  # a missing line differs even from ""
+        if x != y:
+            x, y = x.removesuffix(b"\n"), y.removesuffix(b"\n")
             out.append(
                 FieldDiff("stdout", i, "stdout line", 0, max(len(x), len(y)), _text(x), _text(y))
             )
