@@ -369,7 +369,8 @@ def test_binary_targets_make_no_truncation_claim():
 def test_procedure_copybook_statements_point_at_the_copy_line():
     stmts = [s for p in review("CPYR")["paragraphs"] for s in p["statements"]]
     copied = [s for s in stmts if "copybook" in s]
-    assert [(s["line"], s["copybook"], s["copybook_line"]) for s in copied] == [
+    # copybook name case follows the filesystem (macOS is case-insensitive, Linux is not)
+    assert [(s["line"], s["copybook"].upper(), s["copybook_line"]) for s in copied] == [
         (13, "PCPY.CPY", 1),
         (13, "PCPY.CPY", 2),
     ]
