@@ -18,6 +18,7 @@ from parity.layout import (
     DEFAULT_FLAGS,
     DataItem,
     Token,
+    ancestors,
     describe,
     is_literal,
     parse_data,
@@ -46,6 +47,10 @@ END_WORDS = {
 }  # fmt: skip
 SCOPE_WORDS = END_WORDS | {"ELSE", "WHEN"}
 ARITH = {"COMPUTE", "ADD", "SUBTRACT", "MULTIPLY", "DIVIDE"}
+# Statements that cannot transfer control elsewhere (inline PERFORM only).
+_PLAIN = ARITH | {"MOVE", "DISPLAY", "CONTINUE", "INITIALIZE", "SET", "STRING", "UNSTRING"}
+_PLAIN |= {"INSPECT", "ACCEPT", "IF", "EVALUATE", "READ", "WRITE", "REWRITE", "DELETE"}
+_PLAIN |= {"START", "OPEN", "CLOSE", "PERFORM"}
 PHRASE_VERBS = ARITH | {"READ", "WRITE", "REWRITE", "DELETE", "START", "RETURN", "STRING"}
 PHRASE_VERBS |= {"UNSTRING", "CALL", "SEARCH"}
 # Conditional phrases (longest first) -> canonical label.
@@ -126,8 +131,8 @@ def walk_all(stmts: list[Stmt]):
 
 
 class _StmtParser:
-    def __init__(self, toks: list[Token], para_names: set[str], notes: list[str]):
-        self.t, self.i, self.paras, self.notes = toks, 0, para_names, notes
+    def __init__(self, toks: list[Token], notes: list[str]):
+        self.t, self.i, self.notes = toks, 0, notes
 
     def peek(self, k: int = 0) -> Token | None:
         j = self.i + k
@@ -212,7 +217,9 @@ class _StmtParser:
                 self.i += 1
             self.i += 1
             return Stmt(v, tok, words)
-        s = Stmt(v, tok, [tok, *self.collect(phrases=v in PHRASE_VERBS)])
+        # Phrase words are reserved, so any statement ends there (the enclosing
+        # READ/ADD/... picks the phrase up: `AT END MOVE 'Y' TO F NOT AT END ...`).
+        s = Stmt(v, tok, [tok, *self.collect(phrases=True)])
         if v in PHRASE_VERBS:
             while (ph := self.phrase()) is not None:
                 ptok = self.peek()
@@ -306,6 +313,7 @@ class SimpleCond:
     negated: bool
     values: list[str]  # normalised literals, or [other data name] when `ref`
     ref: bool = False  # compared with a data name instead of literals
+    raw: list[str] = field(default_factory=list)  # the literals as written
 
     def holds(self, value: str) -> bool:
         return (value in self.values) != self.negated
@@ -346,7 +354,9 @@ class Program:
             neg, w = True, w[1:]
         if len(w) == 1 and w[0] in self.cond88:
             parent, vals = self.cond88[w[0]]
-            return SimpleCond(parent.name, neg, [norm_value(v) for v in vals])
+            if not vals or any(v.upper() in ("THRU", "THROUGH") for v in vals):
+                return None  # value ranges are not modelled
+            return SimpleCond(parent.name, neg, [norm_value(v) for v in vals], raw=list(vals))
         if neg or len(w) < 3 or w[0] not in self.items:
             return None
         subj, rest = w[0], w[1:]
@@ -363,11 +373,25 @@ class Program:
         vals = rest[0::2]
         if not vals or any(sep != "OR" for sep in rest[1::2]):
             return None
+        if neg and len(vals) > 1:
+            return None  # `X NOT = 'A' OR 'B'` means NOT= A OR NOT= B: always true
         if len(vals) == 1 and vals[0] in self.items:
             return SimpleCond(subj, neg, vals, ref=True)
         if not all(is_literal(v) or v in FIGURATIVE for v in vals):
             return None
-        return SimpleCond(subj, neg, [norm_value(v) for v in vals])
+        return SimpleCond(subj, neg, [norm_value(v) for v in vals], raw=vals)
+
+    def negated_or(self, words: list[Token]) -> str | None:
+        """`X NOT = 'A' OR 'B'` expands to `X NOT = 'A' OR X NOT = 'B'`: always true."""
+        w = [x for x in _cond_words(words) if x != "IS"]
+        vals, seps = w[3::2], w[4::2]
+        if len(w) < 6 or w[0] not in self.items or w[1:3] != ["NOT", "="]:
+            return None
+        if len(w) % 2 or any(s != "OR" for s in seps) or not all(map(is_literal, vals)):
+            return None
+        if len({norm_value(v) for v in vals}) < 2:
+            return None
+        return " OR ".join(f"{w[0]} NOT = {v}" for v in vals)
 
 
 # --------------------------------------------------------------------------- parse
@@ -409,7 +433,10 @@ def parse_source(
     roots, fds = parse_data(toks[div["DATA"] + 2 : div["PROCEDURE"]])
     prog = Program(roots)
 
-    pid = next((toks[k + 2].text for k in range(len(toks) - 2) if toks[k].u == "PROGRAM-ID"), "")
+    pids = [toks[k + 2].text for k in range(len(toks) - 2) if toks[k].u == "PROGRAM-ID"]
+    if len(pids) > 1:
+        raise ParityError(f"{source.name}: nested programs ({', '.join(pids)}) are not supported")
+    pid = pids[0] if pids else ""
     proc = toks[div["PROCEDURE"] :]
     head_end = next(k for k, t in enumerate(proc) if t.text == ".")
     proc_line = proc[0].src_line
@@ -419,7 +446,7 @@ def parse_source(
     names = {p["name"] for p in paragraphs}
     trees: dict[str, list[Stmt]] = {}
     for p in paragraphs:
-        stmts = _StmtParser(p.pop("tokens"), names, notes).paragraph()
+        stmts = _StmtParser(p.pop("tokens"), notes).paragraph()
         for s in walk_all(stmts):
             s.para = p["name"]
             for _, _, b in s.blocks:
@@ -442,7 +469,9 @@ def parse_source(
         if s.verb == "GO":
             notes.append(f"{where}: {s.text} is not part of call_graph (only PERFORM is)")
     files = _files(env, fds, roots, trees, notes)
-    an = _Analysis(prog, files, trees, notes)
+    words = {t.u for t in body}
+    unstructured = sorted(words & {"SECTION", "THRU", "THROUGH", "GO", "ALTER", "DECLARATIVES"})
+    an = _Analysis(prog, files, trees, notes, unstructured)
     rules, skipped = an.rules()
     out = {
         "program": pid.upper() or source.stem.upper(),
@@ -518,6 +547,9 @@ def _records(roots: list[DataItem], notes: list[str]) -> dict[str, list[dict]]:
         if key in out or key == "FILLER":
             key = f"{r.name}@{r.src_line}"
         fields = []
+        problems = [f"{it.name}: {p}" for it in r.walk() for p in it.problems]
+        if problems:
+            notes.append(f"{key}: offsets unknown ({'; '.join(problems)})")
         for it in r.walk():
             notes.extend(f"{key}.{it.name}: {n}" for n in it.notes)
             if not it.elementary and it.conditions:
@@ -525,6 +557,9 @@ def _records(roots: list[DataItem], notes: list[str]) -> dict[str, list[dict]]:
             if it.elementary:
                 d = describe(it)
                 d["offset"] -= r.offset
+                if problems:  # keep the field list, drop numbers that may be wrong
+                    del d["offset"], d["length"]
+                    d["offset_unknown"] = True
                 fields.append(d)
         out[key] = fields
     return out
@@ -623,8 +658,9 @@ def _pic_text(it: DataItem | None) -> str:
 
 
 class _Analysis:
-    def __init__(self, prog: Program, files: list[dict], trees: dict[str, list[Stmt]], notes):
+    def __init__(self, prog, files, trees: dict[str, list[Stmt]], notes, unstructured=()):
         self.p, self.files, self.trees, self.notes = prog, files, trees, notes
+        self.unstructured = list(unstructured)  # SECTION/THRU/GO/ALTER/DECLARATIVES used
         self.order = list(trees)
         self.stmts = [s for name in self.order for s in walk_all(trees[name])]
         self.file_by_record: dict[str, dict] = {}
@@ -686,6 +722,9 @@ class _Analysis:
             for t in perform_targets(s):
                 self.performers.setdefault(t, []).append(s)
         self.abend = {n for n in self.order if self._is_abend(n)}
+        first = trees[self.order[0]] if self.order else []
+        # Paragraphs can also be reached by falling out of the first one.
+        self.falls_through = not first or first[-1].verb not in ("STOP", "GOBACK")
         self._biz_cache: dict[str, bool] = {}
 
     # ---- classification helpers
@@ -730,10 +769,19 @@ class _Analysis:
         )
 
     def _is_counter(self, s: Stmt) -> bool:
-        """`ADD 1 TO X`-style counters, and arithmetic on flags/status codes only."""
+        """`ADD 1 TO X` on a WORKING-STORAGE number that is not file data, and arithmetic
+        on flags/status codes only."""
         w = s.words
         if s.verb in ("ADD", "SUBTRACT") and len(w) == 4 and w[1].text.isdigit():
-            return True
+            it = self.p.item(w[3].u)
+            if (
+                it is not None
+                and _root(it).section in ("WORKING-STORAGE", "LOCAL-STORAGE")
+                and it.name not in self.business
+                and it.pic
+                and set(it.pic.upper()) <= set("S9V()0123456789")
+            ):
+                return True
         return not set(self.p.names_in(w[1:])) & self.related
 
     def _string_target(self, s: Stmt) -> str | None:
@@ -745,15 +793,17 @@ class _Analysis:
     def _affected(self, var: str) -> set[str]:
         """Names whose change can change `var`: itself, its parent groups, its 88-levels."""
         it = self.p.item(var)
-        names = {a.name for a in _ancestors(it)} if it else {var}
+        names = {a.name for a in ancestors(it)} if it else {var}
         return names | {c for c, (parent, _) in self.p.cond88.items() if parent.name == var}
 
     def _writes(self, x: Stmt, affected: set[str]) -> bool:
         """Conservative: a statement naming `affected` may change it, except conditions,
         DISPLAY, PERFORM and the sending side of a MOVE."""
+        w = [t.u for t in x.words]
+        if x.verb == "PERFORM" and ("VARYING" in w or "AFTER" in w):
+            return bool(set(self.p.names_in(x.words[1:])) & affected)  # the loop counters
         if x.verb in ("IF", "EVALUATE", "DISPLAY", "PERFORM", "GO"):
             return False
-        w = [t.u for t in x.words]
         names = x.words[w.index("TO") + 1 :] if x.verb == "MOVE" and "TO" in w else x.words[1:]
         return bool(set(self.p.names_in(names)) & affected)
 
@@ -772,21 +822,55 @@ class _Analysis:
                     return True
         return False
 
+    def fits(self, it: DataItem, lit: str) -> bool:
+        """Does storing literal `lit` in `it` keep it exactly (no truncation or conversion)?"""
+        try:
+            pic = parse_pic(it.pic) if it.pic else None
+        except ParityError:
+            return False
+        if pic is None or it.usage != "DISPLAY":
+            return False
+        u = lit.upper()
+        if pic.category == "alpha":
+            if u in ("SPACE", "SPACES"):
+                return True
+            q = lit[:1]
+            return q in "'\"" and len(lit[1:-1].replace(q * 2, q)) <= pic.size
+        if pic.category != "numeric":
+            return False
+        if u in ("ZERO", "ZEROS", "ZEROES"):
+            return True
+        if lit[:1] in "'\"" or not is_literal(lit):
+            return False
+        try:
+            d = Decimal(lit)
+        except InvalidOperation:
+            return False
+        if d < 0 and not pic.signed:
+            return False
+        return abs(d) < 10**pic.int_digits and d == d.quantize(Decimal(1).scaleb(-pic.scale))
+
     def domain(self, var: str) -> set[str] | None:
-        """Every value `var` can hold, if it is only ever set from literals (else None).
-        Without a VALUE clause it starts as low-values, which no literal equals."""
+        """Every value `var` can hold, or None when that cannot be shown: it must have one
+        VALUE literal that fits its PIC, live in WORKING-STORAGE without REDEFINES, RENAMES,
+        EXTERNAL/GLOBAL or a group VALUE, and only ever receive fitting literals."""
         it = self.p.item(var)
-        if it is None or not it.elementary or len(self.p.items[var]) > 1:
+        if it is None or not it.elementary or len(self.p.items[var]) > 1 or it.aliased:
             return None
         root = _root(it)
-        if root.fd or root.section == "LINKAGE":
+        if root.fd or root.section not in ("WORKING-STORAGE", "LOCAL-STORAGE"):
             return None  # changed by READ / by the caller without being named
-        overlaid = {a.name for a in _ancestors(it)}
-        if any(a.redefines for a in _ancestors(it)) or any(
+        chain = list(ancestors(it))
+        if any(a.external for a in chain) or any(a.values for a in chain[1:]):
+            return None
+        overlaid = {a.name for a in chain}
+        if any(a.redefines for a in chain) or any(
             x.redefines in overlaid for r in self.p.roots for x in r.walk()
         ):
             return None  # REDEFINES: other names share the storage
-        vals = {norm_value(it.values[0])} if it.values else {"<LOW-VALUES>"}
+        if len(it.values) != 1 or not self.fits(it, it.values[0]):
+            return None  # no VALUE (initial content depends on cobc flags), ALL, ...
+        vals = {norm_value(it.values[0])}
         affected = self._affected(var)
         conds = {c: v for c, (parent, v) in self.p.cond88.items() if parent.name == var}
         for x in self.stmts:
@@ -797,13 +881,17 @@ class _Analysis:
             dst = set(self.p.names_in(x.words[w.index("TO") + 1 :])) if src else set()
             literal = len(src) == 1 and (src[0].is_literal or src[0].u in FIGURATIVE)
             if literal and var in dst and not (dst & affected) - {var}:
+                if not self.fits(it, src[0].text):
+                    return None
                 vals.add(norm_value(src[0].text))
                 continue
             if x.verb == "SET" and w[-2:] == ["TO", "TRUE"]:
                 hit = set(self.p.names_in(x.words[1:-2]))
-                if hit and hit <= set(conds):
-                    vals.update(norm_value(conds[c][0]) for c in hit if conds[c])
-                    continue
+                if hit and hit <= set(conds) and all(conds[c] for c in hit):
+                    firsts = [conds[c][0] for c in hit]
+                    if all(self.fits(it, v) for v in firsts):
+                        vals.update(norm_value(v) for v in firsts)
+                        continue
             return None
         return vals
 
@@ -925,8 +1013,12 @@ class _Analysis:
                 semantics = "otherwise the gated actions are skipped"
                 sc2 = self.p.simple_cond(cond_words)
                 if sc2 and not sc2.ref and sc2.negated:
-                    vals = " or ".join(sc2.values)
+                    vals = " or ".join(sc2.raw)
                     semantics = f"when {sc2.subject} = {vals} these actions are skipped"
+                elif expanded := self.p.negated_or(cond_words):
+                    semantics = (
+                        f"COBOL reads this as {expanded}, which is always true: never skipped"
+                    )
             else:
                 semantics = gated
             add("condition", s, summary, semantics)
@@ -959,13 +1051,26 @@ class _Analysis:
                             guard = None if a is s else a
                             break
                     on_break.append(f"{t} (only {guard.text})" if guard else t)
+            resets = [
+                x.text
+                for x in walk_all(then)
+                if x.verb == "MOVE"
+                and len(x.words) >= 4
+                and (x.words[1].is_literal or x.words[1].u in FIGURATIVE)
+                and prev not in self.p.names_in(x.words[3:])
+            ]
+            sem = (
+                f"previous key kept in {prev} (MOVE at line {moves[0].tok.src_line}); "
+                f"on a break: {', '.join(_uniq(on_break)) or self._actions(then)}"
+            )
+            if resets:
+                sem += f"; per-group reset: {'; '.join(resets)}"
             add(
                 "control-break",
                 s,
                 f"Control break: when {key} differs from the previous value ({prev}), "
                 "the previous group is closed and a new one starts",
-                f"previous key kept in {prev} (MOVE at line {moves[0].tok.src_line}); "
-                f"on a break: {', '.join(_uniq(on_break)) or self._actions(then)}",
+                sem,
             )
             return True
         return False
@@ -992,7 +1097,13 @@ class _Analysis:
         targets = []
         for k, t in enumerate(tgt_words):
             if t.u in self.p.items:
-                rounded = k + 1 < len(tgt_words) and tgt_words[k + 1].u == "ROUNDED"
+                after = [x.u for x in tgt_words[k + 1 : k + 5]]
+                rounded = None  # None: not ROUNDED, "": default mode, else the MODE IS word
+                if after[:1] == ["ROUNDED"]:
+                    rounded = ""
+                    if after[1:2] == ["MODE"]:
+                        rest = after[3:] if after[2:3] == ["IS"] else after[2:]
+                        rounded = rest[0] if rest else ""
                 targets.append((self._item(t.u, s), rounded))
         size_err = s.block("ON SIZE ERROR")
         sem = []
@@ -1005,19 +1116,23 @@ class _Analysis:
             if pic is None or pic.category != "numeric":
                 sem.append(f"{txt}: non-numeric or unknown target")
                 continue
-            how = (
-                f"rounded half-up to {pic.scale} decimals (ROUNDED)"
-                if rounded
-                else f"truncated toward zero to {pic.scale} decimals (no ROUNDED)"
-            )
+            if rounded is None:
+                how = f"truncated toward zero to {pic.scale} decimals (no ROUNDED)"
+            elif rounded:
+                how = f"rounded to {pic.scale} decimals with ROUNDED MODE IS {rounded}"
+            else:
+                how = f"rounded half away from zero to {pic.scale} decimals (ROUNDED)"
+            display = it.usage == "DISPLAY"
             if size_err:
                 over = f"ON SIZE ERROR: target unchanged, then {self._actions(size_err)}"
-            else:
+            elif display:
                 over = (
                     f"no ON SIZE ERROR: digits above {pic.int_digits} integer places are "
                     "silently dropped"
                 )
-            sign = "" if pic.signed else "; unsigned target: the sign is lost"
+            else:  # binary/packed overflow depends on cobc options (binary-truncate)
+                over = f"no ON SIZE ERROR: overflow of USAGE {it.usage} is not asserted"
+            sign = "; unsigned target: the sign is lost" if display and not pic.signed else ""
             sem.append(f"{txt}: {how}; {over}{sign}")
         return summary, " | ".join(sem) or "no numeric target found"
 
@@ -1104,6 +1219,15 @@ class _Analysis:
         return summary, sem
 
     def _quirks(self, breaks: dict[int, str]) -> list[dict]:
+        """Branches that can never run inside `PERFORM UNTIL flag = v` loops. Sound or
+        silent: any doubt (see domain(), control transfers, unstructured code) means no claim."""
+        if self.unstructured:
+            if any(s.verb == "PERFORM" and s.blocks for s in self.stmts):
+                self.notes.append(
+                    "unreachable-branch analysis skipped: the program uses "
+                    + ", ".join(self.unstructured)
+                )
+            return []
         out = []
         for s in self.stmts:
             if s.verb != "PERFORM" or not s.blocks:
@@ -1116,22 +1240,28 @@ class _Analysis:
                 continue
             var = exit_cond.subject
             dom = self.domain(var)
-            if dom is None:
+            it = self.p.item(var)
+            if dom is None or not all(self.fits(it, v) for v in exit_cond.raw):
                 self.notes.append(
                     f"line {s.tok.src_line}: the values of loop flag {var} cannot be bounded "
-                    "(non-literal assignment, file record, LINKAGE or REDEFINES); "
+                    "(no or non-literal VALUE/assignments, file/LINKAGE/EXTERNAL data, "
+                    "REDEFINES/RENAMES or literals that do not fit its PIC); "
                     "unreachable-branch analysis skipped"
                 )
                 continue
             entry = {v for v in dom if not exit_cond.holds(v)}
             body = s.block("BODY")
             for k, st in enumerate(body):
-                if self._modifies(body[:k], var):
-                    break
+                before = list(walk_all(body[:k]))
+                if any(x.verb not in _PLAIN or (x.verb == "PERFORM" and not x.blocks)
+                       for x in before) or self._modifies(body[:k], var):  # fmt: skip
+                    break  # control may leave, or the flag may change, before this IF
                 if st.verb != "IF":
                     continue
                 c = self.p.simple_cond(st.words[1:])
                 if c is None or c.ref or c.subject != var:
+                    continue
+                if not all(self.fits(it, v) for v in c.raw):
                     continue
                 for label, ptok, branch in st.blocks:
                     # THEN runs when the condition holds, ELSE when it does not.
@@ -1159,7 +1289,7 @@ class _Analysis:
             key = keys[0] if keys and None not in keys and len(set(keys)) == 1 else None
             effects = self._work(t)
             work = self._actions(effects) if effects else ""
-            if key:
+            if key and not self.falls_through:
                 consequences.append(
                     f"{t} otherwise runs only when {key} changes (control break, line "
                     f"{others[0].tok.src_line}), so it never runs for the last {key} group: "
@@ -1172,7 +1302,7 @@ class _Analysis:
                 consequences.append(
                     f"{t} is not PERFORMed anywhere else" + (f" ({work})" if work else "")
                 )
-        what = self._actions(branch)
+        what = "; ".join(x.text for x in branch)
         summary = (
             f"Unreachable {label} branch: '{what}' never executes, because the loop "
             f"exits as soon as {exit_text} and the body never sees that value"
@@ -1198,10 +1328,3 @@ def _root(it: DataItem) -> DataItem:
     while it.parent is not None:
         it = it.parent
     return it
-
-
-def _ancestors(it: DataItem):
-    a: DataItem | None = it
-    while a is not None:
-        yield a
-        a = a.parent

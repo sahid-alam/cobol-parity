@@ -8,7 +8,7 @@ import pytest
 from parity import paths
 from parity.layout import map_lines, record_layout, tokenize
 from parity.model import ParityError
-from parity.parse import _split_paragraphs, parse, parse_source
+from parity.parse import DEFAULT_FLAGS, _split_paragraphs, parse, parse_source
 
 pytestmark = pytest.mark.skipif(
     shutil.which("cobc") is None, reason="GnuCOBOL (cobc) not installed"
@@ -188,6 +188,7 @@ def test_required_rules(result):
     brk = rule(result, "control-break", r"TRANCAT-ACCT-ID")
     assert (brk["paragraph"], brk["line"]) == ("MAIN", 194)
     assert "WS-LAST-ACCT-NUM" in brk["summary"]
+    assert "MOVE 0 TO WS-TOTAL-INT" in brk["semantics"]
 
     interest = rule(result, "compute", r"\(TRAN-CAT-BAL \* DIS-INT-RATE\) / 1200")
     assert (interest["paragraph"], interest["line"]) == ("1300-COMPUTE-INTEREST", 464)
@@ -250,7 +251,7 @@ def test_synthetic_program_quirk_only_where_unreachable():
     brk = [x for x in r["rules"] if x["kind"] == "control-break"]
     assert len(brk) == 1 and "ORD-CUST" in brk[0]["summary"]
     avg = next(x for x in r["rules"] if x["text"].startswith("COMPUTE WS-AVG"))
-    assert "rounded half-up to 1 decimals" in avg["semantics"]
+    assert "rounded half away from zero to 1 decimals" in avg["semantics"]
     assert "ON SIZE ERROR: target unchanged" in avg["semantics"]
     assert "sign is lost" in avg["semantics"]
     files = {f["select"]: f for f in r["files"]}
@@ -315,3 +316,79 @@ def test_paragraphs_found_without_area_a_markers():
         ("100-FIRST", 2),
         ("200-B", 4),
     ]
+
+
+# ---------------------------------------------------------------- reviewer probes
+
+REVIEW = FIX / "review"
+NO_QUIRK = ["QALL", "QGRPV", "QINIT", "QNUMTR", "QREN", "QSECT", "QTHRU", "QTHRU88", "QTRUNC",
+            "QVARY", "VCALL", "VINIT", "VMOVEG", "VNEGOR", "VREAD", "VSET88", "VSETF"]  # fmt: skip
+
+
+def review(name: str, flags: tuple[str, ...] = DEFAULT_FLAGS) -> dict:
+    return parse_source(REVIEW / f"{name}.cbl", REVIEW, flags)
+
+
+@pytest.mark.parametrize("name", NO_QUIRK)
+def test_reviewer_programs_claim_no_unreachable_branch(name):
+    assert not [x for x in review(name)["rules"] if x["kind"] == "quirk"]
+
+
+def test_unstructured_programs_skip_the_analysis_with_an_assumption():
+    assert "skipped: the program uses SECTION" in "\n".join(review("QSECT")["assumptions"])
+    assert "skipped: the program uses THRU" in "\n".join(review("QTHRU")["assumptions"])
+
+
+def test_genuinely_dead_branch_is_still_found():
+    assert [x["kind"] for x in review("LOWER")["rules"]] == ["quirk"]
+
+
+def test_unsupported_programs_raise():
+    with pytest.raises(ParityError, match="nested programs"):
+        review("NESTED")
+    with pytest.raises(ParityError, match="EXEC"):
+        review("SQL")
+    assert [p["name"] for p in review("FREE", (*DEFAULT_FLAGS, "-free"))["paragraphs"]] == [
+        "MAIN-PARA",
+        "OTHER-PARA",
+    ]
+
+
+def test_record_field_arithmetic_is_a_compute_rule_not_a_counter():
+    assert rule(review("ADD25"), "compute", r"^ADD 25 TO OUT-FEE$")
+    r = review("RMODE")
+    assert "ROUNDED MODE IS NEAREST-EVEN" in rule(r, "compute", r"MODE IS")["semantics"]
+    assert rule(r, "compute", r"^ADD 7 TO OUT-CNT$")
+
+
+def test_binary_targets_make_no_truncation_claim():
+    sem = rule(review("BINT"), "compute", r"OUT-QTY")["semantics"]
+    assert "silently dropped" not in sem and "USAGE COMP" in sem
+
+
+def test_procedure_copybook_statements_point_at_the_copy_line():
+    stmts = [s for p in review("CPYR")["paragraphs"] for s in p["statements"]]
+    copied = [s for s in stmts if "copybook" in s]
+    assert [(s["line"], s["copybook"], s["copybook_line"]) for s in copied] == [
+        (13, "PCPY.CPY", 1),
+        (13, "PCPY.CPY", 2),
+    ]
+    assert source_lines(REVIEW / "CPYR.cbl")[12].strip().startswith("COPY PCPY")
+
+
+def test_unsupported_layouts_mark_offsets_unknown():
+    r = review("PICS")
+    for key in ("R1", "R2"):
+        assert all(f.get("offset_unknown") and "offset" not in f for f in r["records"][key])
+    assert "offset" in r["records"]["R3"][0]
+    notes = "\n".join(r["assumptions"])
+    assert "R1: offsets unknown" in notes and "R2: offsets unknown" in notes
+
+
+def test_negated_or_condition_is_described_as_always_true():
+    r = parse_source(FIX / "NEGOR.cbl", FIX)
+    assert "always true" in rule(r, "condition", r"NOT = 'A' OR 'B'")["semantics"]
+    assert (
+        "IN-CODE = 'C' these actions are skipped" in rule(r, "condition", r"NOT = 'C'")["semantics"]
+    )
+    assert not [x for x in r["rules"] if x["kind"] == "fallback"]  # AT END only sets EOF

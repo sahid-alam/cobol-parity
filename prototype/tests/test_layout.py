@@ -1,12 +1,22 @@
 import re
 import shutil
+import subprocess
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
-from parity import layout, zoned
-from parity.layout import Field, map_lines, parse_pic, record_layout, storage_size, tokenize
+from parity import layout, paths, zoned
+from parity.layout import (
+    Field,
+    ancestors,
+    map_lines,
+    parse_pic,
+    record_layout,
+    storage_size,
+    tokenize,
+)
 from parity.model import ParityError
 
 FIX = Path(__file__).parent / "fixtures"
@@ -242,3 +252,116 @@ def test_record_layout_checks_spec_length(monkeypatch):
 def test_missing_copybook_is_a_parity_error(tmp_path):
     with pytest.raises(ParityError, match="not found"):
         layout.find_copybook(tmp_path, "NOPE")
+
+
+# ---------------------------------------------------------------- measured against GnuCOBOL
+
+
+def _wrap(stmt: str) -> list[str]:
+    out, line = [], "           "
+    for w in stmt.split():
+        if len(line) + len(w) + 1 > 71:
+            out.append(line)
+            line = "             "
+        line += w + " "
+    return [*out, line]
+
+
+def measure(src: Path, copybooks: Path | None, tmp: Path) -> tuple[dict, dict]:
+    """Offsets/lengths layout.py computes vs. what GnuCOBOL allocates, for every addressable
+    item of every WORKING-STORAGE/FILE record whose offsets layout.py claims to know."""
+    toks = tokenize(layout.preprocess(src, copybooks))
+    us = [t.u for t in toks]
+    data = next(k for k in range(len(us)) if us[k : k + 2] == ["DATA", "DIVISION"])
+    proc = next(k for k in range(len(us)) if us[k : k + 2] == ["PROCEDURE", "DIVISION"])
+    roots, _ = layout.parse_data(toks[data + 2 : proc])
+    root_names = Counter(r.name for r in roots)
+    expect, body = {}, []
+    for r in roots:
+        if r.section not in ("WORKING-STORAGE", "FILE") or root_names[r.name] > 1:
+            continue
+        if r.name == "FILLER" or any(it.problems for it in r.walk()):
+            continue
+        dup = Counter(it.name for it in r.walk())
+        for it in r.walk():
+            if it.name == "FILLER" or dup[it.name] > 1 or any(a.occurs for a in ancestors(it)):
+                continue
+            q = it.name if it is r else f"{it.name} OF {r.name}"
+            n = len(expect)
+            expect[f"{r.name}.{it.name}"] = (it.offset - r.offset, it.length)
+            for stmt in (
+                f"SET ZZP0 TO ADDRESS OF {r.name}",
+                f"SET ZZP1 TO ADDRESS OF {q}",
+                "COMPUTE ZZOFF = ZZP1N - ZZP0N",
+                f"MOVE FUNCTION BYTE-LENGTH({q}) TO ZZLEN",
+                f"DISPLAY '{n}' ' ' ZZOFF ' ' ZZLEN",
+            ):
+                body += _wrap(stmt)
+    text = src.read_text().splitlines()
+    ws = next(t.src_line for t in toks if t.u == "WORKING-STORAGE")
+    decls = [
+        "       01 ZZP0 USAGE POINTER.",
+        "       01 ZZP0N REDEFINES ZZP0 PIC S9(18) COMP-5.",
+        "       01 ZZP1 USAGE POINTER.",
+        "       01 ZZP1N REDEFINES ZZP1 PIC S9(18) COMP-5.",
+        "       01 ZZOFF PIC 9(9).",
+        "       01 ZZLEN PIC 9(9).",
+    ]
+    prog = [*text[:ws], *decls, *text[ws : toks[proc].src_line - 1]]
+    prog += ["       PROCEDURE DIVISION.", *body, "           STOP RUN."]
+    probe = tmp / "PROBE.cbl"
+    probe.write_text("\n".join(prog) + "\n")
+    inc = ["-I", str(copybooks)] if copybooks else []
+    res = subprocess.run(
+        ["cobc", "-x", "-std=ibm", *inc, "-o", str(tmp / "probe"), str(probe)],
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stderr
+    out = subprocess.run([str(tmp / "probe")], check=True, capture_output=True, text=True)
+    names = list(expect)
+    got = {}
+    for line in out.stdout.splitlines():
+        n, off, ln = line.split()
+        got[names[int(n)]] = (int(off), int(ln))
+    return expect, got
+
+
+CARDDEMO = paths.REPO / "spike" / "carddemo" / "app"
+
+
+@needs_cobc
+@pytest.mark.parametrize(
+    ("src", "copybooks", "minimum"),
+    [
+        (FIX / "parse" / "SIZES.cbl", None, 35),
+        (FIX / "parse" / "QUIRKP.cbl", FIX / "parse", 20),
+        (FIX / "parse" / "review" / "PICS.cbl", None, 3),
+        (CARDDEMO / "cbl" / "CBACT04C.cbl", CARDDEMO / "cpy", 80),
+    ],
+    ids=["SIZES", "QUIRKP", "PICS", "CBACT04C"],
+)
+def test_layout_matches_gnucobol_allocation(src, copybooks, minimum, tmp_path):
+    expect, got = measure(src, copybooks, tmp_path)
+    assert len(expect) >= minimum
+    assert got == expect
+
+
+@needs_cobc
+def test_unsupported_items_make_offsets_unknown():
+    pics = FIX / "parse" / "review" / "PICS.cbl"
+    roots, _ = layout.parse_data(tokenize(layout.preprocess(pics)))
+    by = {r.name: r for r in roots}
+    problems = " | ".join(p for it in by["R1"].walk() for p in it.problems)
+    for what in ("COMP-6", "COMP-X", "SYNC", "'P'", "national", "BINARY-LONG"):
+        assert what in problems, what
+    assert any("larger item" in p for it in by["R2"].walk() for p in it.problems)
+    assert not any(it.problems for it in by["R3"].walk())
+    with pytest.raises(ParityError):
+        layout.strict_fields(by["R1"])
+    sl_cpy = FIX / "parse" / "review" / "SL.cpy"
+    sl = layout.parse_data(tokenize(layout.preprocess(sl_cpy)))[0][0]
+    sizes = [(it.name, it.length) for it in sl.children]
+    assert sizes == [("SL-AMT", 5), ("SL-AMT2", 4), ("SL-X", 4)]
+    with pytest.raises(ParityError, match="SIGN/SYNC"):
+        layout.strict_fields(sl)

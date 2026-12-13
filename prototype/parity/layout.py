@@ -65,11 +65,30 @@ def preprocess(
 _LINE_DIRECTIVE = re.compile(r'#line\s+(\d+)\s+"(.*)"')
 
 
+@cache
+def _source_lines(path: str) -> list[str]:
+    try:
+        return Path(path).read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+
+
+def _copy_start(path: str, end: int) -> int:
+    """Line of the COPY word for a COPY statement ending on line `end` (else `end`)."""
+    lines = _source_lines(path)
+    for n in range(min(end, len(lines)), max(end - 20, 0), -1):
+        text = lines[n - 1]
+        if text[6:7] not in ("*", "/") and re.search(r"\bCOPY\b", text, re.IGNORECASE):
+            return n
+    return end
+
+
 def map_lines(text: str) -> list[SrcLine]:
     """`#line N "f"` sets the next line's number, `#area_a` marks the next non-blank line as
     starting in area A, every other line (blank ones too) is one source line. Copybook text
-    gets the main-source line of its COPY statement, which is where cobc resumes the main
-    file (`#line N "main"`) after the copybook."""
+    gets the main-source line where its COPY statement starts. cobc resumes the main file
+    (`#line N "main"`) at the line where the COPY statement ends; its blank padding before
+    the switch is not reliable, so the start is found by looking back in the source."""
     out: list[SrcLine] = []
     main: str | None = None
     cur_file, cur_line = "", 1
@@ -81,9 +100,10 @@ def map_lines(text: str) -> list[SrcLine]:
             if m:
                 cur_line, cur_file = int(m.group(1)), m.group(2)
                 main = main or cur_file
-                if cur_file == main:
+                if cur_file == main and pending:
+                    start = _copy_start(main, cur_line)
                     for k in pending:
-                        out[k] = replace(out[k], src_line=cur_line)
+                        out[k] = replace(out[k], src_line=start)
                     pending = []
             elif raw.startswith("#area_a"):
                 area_a = True
@@ -201,8 +221,17 @@ _USAGES = {
     "COMPUTATIONAL-2": "COMP-2",
     "INDEX": "INDEX",
     "POINTER": "POINTER",
-    "NATIONAL": "NATIONAL",
 }
+# Usages GnuCOBOL accepts that this module does not size (COMP-6, COMP-X, BINARY-LONG, ...).
+_OTHER_USAGE = re.compile(
+    r"(COMP|COMPUTATIONAL|BINARY|FLOAT|PROGRAM|FUNCTION)-[A-Z0-9-]+|NATIONAL|BIT"
+)
+
+
+def _usage_word(w: str) -> str | None:
+    if w in _USAGES:
+        return _USAGES[w]
+    return w if _OTHER_USAGE.fullmatch(w) else None
 
 
 @dataclass(frozen=True)
@@ -222,25 +251,35 @@ def parse_pic(pic: str) -> Pic:
     s = expand_pic(pic)
     if not s or "(" in s or ")" in s:
         raise ParityError(f"cannot parse PIC {pic!r}")
+    if "N" in s:
+        raise ParityError(f"PIC {pic!r}: national (N) is not supported")
+    if "P" in s:
+        raise ParityError(f"PIC {pic!r}: scaling position 'P' is not supported")
     if set(s) <= set("XA9") and set(s) & set("XA"):
         return Pic("alpha", 0, 0, False, len(s))
-    if set(s) <= set("S9VP") and "9" in s:
-        if "P" in s:
-            raise ParityError(f"PIC {pic!r}: scaling position 'P' is not supported")
+    if set(s) <= set("S9V") and "9" in s:
         whole, _, frac = s.lstrip("S").partition("V")
         return Pic("numeric", whole.count("9"), frac.count("9"), s.startswith("S"), s.count("9"))
     return Pic("edited", 0, 0, False, len(s.replace("V", "")))
 
 
+_FIXED_SIZES = {"COMP-1": 4, "COMP-2": 8, "INDEX": 4, "POINTER": 8}
+
+
 def storage_size(pic: Pic, usage: str, sign_separate: bool = False) -> int:
+    """Bytes GnuCOBOL allocates (sizes checked against cobc in tests/test_layout.py)."""
     digits = pic.int_digits + pic.scale
-    if usage in ("DISPLAY", "NATIONAL"):
+    if usage == "DISPLAY":
         return pic.size + (1 if sign_separate else 0)
     if usage == "COMP-3":
         return digits // 2 + 1
+    if usage == "COMP-5" and digits <= 2:
+        return 1  # measured: cobc -std=ibm gives COMP-5 1-2 digits one byte
     if usage in ("COMP", "COMP-5"):
         return 2 if digits <= 4 else 4 if digits <= 9 else 8
-    return {"COMP-1": 4, "COMP-2": 8, "INDEX": 4, "POINTER": 8}[usage]
+    if usage in _FIXED_SIZES:
+        return _FIXED_SIZES[usage]
+    raise ParityError(f"USAGE {usage} is not supported")
 
 
 # --------------------------------------------------------------------------- data entries
@@ -258,7 +297,11 @@ class DataItem:
     usage_explicit: bool = False
     redefines: str | None = None
     occurs: int | None = None
+    sign: str | None = None  # "LEADING" / "TRAILING" when a SIGN clause is present
     sign_separate: bool = False
+    sync: bool = False
+    external: bool = False  # EXTERNAL or GLOBAL: other programs may change it
+    aliased: bool = False  # the program has a level-66 RENAMES somewhere
     values: list[str] = field(default_factory=list)
     children: list[DataItem] = field(default_factory=list)
     conditions: list[tuple[str, list[str]]] = field(default_factory=list)  # 88-levels
@@ -268,6 +311,7 @@ class DataItem:
     offset: int = 0
     length: int = 0  # size of one occurrence
     notes: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)  # why offsets may be wrong
 
     def walk(self):
         yield self
@@ -288,6 +332,8 @@ _DATA_KEYWORDS = {
     "REDEFINES",
     "OCCURS",
     "SIGN",
+    "LEADING",
+    "TRAILING",
     "SYNC",
     "SYNCHRONIZED",
     "JUST",
@@ -319,10 +365,11 @@ def parse_entry(sent: list[Token], section: str = "", fd: str | None = None) -> 
             it.pic = rest[i].text if i < len(rest) else None
         elif w == "USAGE":
             i += 2 if nxt == "IS" else 1
-            if i < len(rest) and rest[i].u in _USAGES:
-                it.usage, it.usage_explicit = _USAGES[rest[i].u], True
-        elif w in _USAGES:
-            it.usage, it.usage_explicit = _USAGES[w], True
+            u = _usage_word(rest[i].u) if i < len(rest) else None
+            if u:
+                it.usage, it.usage_explicit = u, True
+        elif _usage_word(w):
+            it.usage, it.usage_explicit = _usage_word(w), True
         elif w == "REDEFINES":
             i += 1
             it.redefines = rest[i].text.upper() if i < len(rest) else None
@@ -331,14 +378,18 @@ def parse_entry(sent: list[Token], section: str = "", fd: str | None = None) -> 
             it.occurs = int(nums[-1]) if nums else None  # "n TO m" -> m
             if any(t.u == "DEPENDING" for t in rest[i:]):
                 it.notes.append("OCCURS DEPENDING ON: maximum size used")
-        elif w == "SIGN":
-            if any(t.u == "SEPARATE" for t in rest[i : i + 5]):
-                it.sign_separate = True
+        elif w in ("LEADING", "TRAILING"):  # [SIGN [IS]] LEADING|TRAILING [SEPARATE]
+            it.sign = w
+            it.sign_separate = nxt == "SEPARATE"
+        elif w in ("SYNC", "SYNCHRONIZED"):
+            it.sync = True
+        elif w in ("EXTERNAL", "GLOBAL"):
+            it.external = True
         elif w in ("VALUE", "VALUES"):
             i += 1
             while i < len(rest) and rest[i].u in ("IS", "ARE"):
                 i += 1
-            while i < len(rest) and rest[i].u not in _DATA_KEYWORDS - {"IS"}:
+            while i < len(rest) and rest[i].u not in (_DATA_KEYWORDS - {"IS"}) | {"FALSE"}:
                 it.values.append(rest[i].text)
                 i += 1
             continue
@@ -355,6 +406,7 @@ def parse_data(toks: list[Token]) -> tuple[list[DataItem], dict[str, dict]]:
     fds: dict[str, dict] = {}
     stack: list[DataItem] = []
     section, fd = "", None
+    renames = False
     for sent in sentences(toks):
         head = sent[0].u
         if len(sent) >= 2 and sent[1].u == "SECTION":
@@ -375,7 +427,8 @@ def parse_data(toks: list[Token]) -> tuple[list[DataItem], dict[str, dict]]:
                 stack[-1].conditions.append((item.name, item.values))
             continue
         if item.level == 66:
-            continue  # RENAMES: no storage of its own
+            renames = True  # no storage of its own, but another name for existing storage
+            continue
         if item.level in (1, 77) or not stack:
             stack = [item]
             roots.append(item)
@@ -391,9 +444,17 @@ def parse_data(toks: list[Token]) -> tuple[list[DataItem], dict[str, dict]]:
         item.parent = stack[-1]
         stack[-1].children.append(item)
         stack.append(item)
+    by_name = {r.name: r for r in roots}
     for r in roots:
         _inherit_usage(r, "DISPLAY")
         _assign(r, 0)
+        target = by_name.get(r.redefines or "")
+        if target is not None and r.length > target.length:
+            r.problems.append(f"REDEFINES {target.name} with a larger item")
+        for it in r.walk():
+            it.aliased = renames
+            if it.sync:
+                it.problems.append("SYNC alignment is not modelled")
     return roots, fds
 
 
@@ -412,8 +473,11 @@ def _assign(it: DataItem, offset: int) -> int:
         by_name: dict[str, DataItem] = {}
         for c in it.children:
             if c.redefines and c.redefines in by_name:
-                start = by_name[c.redefines].offset
-                size = _assign(c, start)
+                target = by_name[c.redefines]
+                size = _assign(c, target.offset)
+                if size * (c.occurs or 1) > target.length * (target.occurs or 1):
+                    c.problems.append(f"REDEFINES {target.name} with a larger item")
+                start = target.offset
                 end = max(end, start + size * (c.occurs or 1))
             else:
                 size = _assign(c, pos)
@@ -424,19 +488,19 @@ def _assign(it: DataItem, offset: int) -> int:
     elif it.pic:
         try:
             it.length = storage_size(parse_pic(it.pic), it.usage, it.sign_separate)
-        except (ParityError, KeyError) as e:
-            it.notes.append(f"size unknown: {e}")
+        except ParityError as e:
+            it.problems.append(f"size unknown: {e}")
             it.length = 0
-    elif it.usage in ("INDEX", "POINTER", "COMP-1", "COMP-2"):
-        it.length = {"COMP-1": 4, "COMP-2": 8, "INDEX": 4, "POINTER": 8}[it.usage]
+    elif it.usage in _FIXED_SIZES:
+        it.length = _FIXED_SIZES[it.usage]
     else:
-        it.notes.append("no PIC: size unknown")
+        it.problems.append(f"no PIC and USAGE {it.usage}: size unknown")
         it.length = 0
     return it.length
 
 
 _KINDS = {"COMP-3": "packed", "COMP": "binary", "COMP-5": "binary", "COMP-1": "float"}
-_KINDS |= {"COMP-2": "float", "INDEX": "binary", "POINTER": "pointer", "NATIONAL": "national"}
+_KINDS |= {"COMP-2": "float", "INDEX": "binary", "POINTER": "pointer"}
 
 
 def describe(it: DataItem) -> dict:
@@ -451,7 +515,7 @@ def describe(it: DataItem) -> dict:
             kind = {"alpha": "alpha", "numeric": "zoned", "edited": "edited"}[p.category]
         except ParityError:
             kind = "unknown"
-    kind = _KINDS.get(it.usage, kind)
+    kind = _KINDS.get(it.usage, kind if it.usage == "DISPLAY" else "unknown")
     d |= {"kind": kind, "int_digits": int_digits, "scale": scale, "signed": signed}
     occurs = 1
     a: DataItem | None = it
@@ -460,7 +524,7 @@ def describe(it: DataItem) -> dict:
         a = a.parent
     if occurs > 1:
         d["occurs"] = occurs
-    redef = next((a.redefines for a in _ancestors(it) if a.redefines), None)
+    redef = next((a.redefines for a in ancestors(it) if a.redefines), None)
     if redef:
         d["redefines"] = redef
     if it.values:
@@ -470,7 +534,7 @@ def describe(it: DataItem) -> dict:
     return d
 
 
-def _ancestors(it: DataItem):
+def ancestors(it: DataItem):
     a: DataItem | None = it
     while a is not None:
         yield a
@@ -508,6 +572,10 @@ def strict_fields(root: DataItem) -> list[Field]:
     out: list[Field] = []
     for it in root.walk():
         what = f"{root.name}: {it.name}"
+        if it.problems:
+            raise ParityError(f"{what}: {it.problems[0]}")
+        if it.sign or it.sync:
+            raise ParityError(f"{what}: SIGN/SYNC clauses not supported in record layouts")
         if it.redefines or it.occurs:
             raise ParityError(f"{what}: REDEFINES/OCCURS not supported in record layouts")
         if it.usage != "DISPLAY":
@@ -519,8 +587,6 @@ def strict_fields(root: DataItem) -> list[Field]:
         p = parse_pic(it.pic)
         if p.category == "edited":
             raise ParityError(f"{what}: edited PIC {it.pic} not supported in record layouts")
-        if it.sign_separate:
-            raise ParityError(f"{what}: SIGN SEPARATE not supported in record layouts")
         kind = "zoned" if p.category == "numeric" else "alpha"
         out.append(
             Field(
