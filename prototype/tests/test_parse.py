@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 
 from parity import paths
-from parity.layout import record_layout
+from parity.layout import map_lines, record_layout, tokenize
 from parity.model import ParityError
-from parity.parse import parse, parse_source
+from parity.parse import _split_paragraphs, parse, parse_source
 
 pytestmark = pytest.mark.skipif(
     shutil.which("cobc") is None, reason="GnuCOBOL (cobc) not installed"
@@ -297,3 +297,21 @@ def test_other_carddemo_batch_programs(src):
 def test_missing_source_is_a_parity_error(tmp_path):
     with pytest.raises(ParityError):
         parse_source(tmp_path / "NOPE.cbl")
+
+
+def test_no_quirk_when_flag_can_change_unseen():
+    r = parse_source(FIX / "QUIRKL.cbl", FIX)
+    assert not [x for x in r["rules"] if x["kind"] == "quirk"]
+    notes = "\n".join(r["assumptions"])
+    assert "LK-FLAG cannot be bounded" in notes and "WS-FLAG cannot be bounded" in notes
+
+
+def test_paragraphs_found_without_area_a_markers():
+    """Fallback for cobc builds that do not emit '#area_a'."""
+    text = '#line 1 "/x/P.cbl"\n MOVE 1 TO A.\n 100-FIRST.\n EXIT.\n 200-B SECTION.\n GOBACK.\n'
+    paras = _split_paragraphs(tokenize(map_lines(text)), 1)
+    assert [(p["name"], p["line"]) for p in paras] == [
+        ("MAIN", 1),
+        ("100-FIRST", 2),
+        ("200-B", 4),
+    ]

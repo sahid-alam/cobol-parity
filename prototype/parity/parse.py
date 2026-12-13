@@ -464,10 +464,13 @@ def _uniq(items) -> list:
 
 
 def _split_paragraphs(body: list[Token], proc_line: int) -> list[dict]:
-    """Paragraph/section headers are area-A sentences `NAME.` or `NAME SECTION.`."""
+    """Paragraph/section headers are area-A sentences `NAME.` or `NAME SECTION.`. Without
+    cobc's area-A markers, any sentence-initial non-verb word followed by them counts."""
+    marked = any(t.area_a for t in body)
     heads = []
     for k, t in enumerate(body):
-        if not t.area_a or (k and body[k - 1].text != "."):
+        header_like = t.area_a if marked else (t.u not in VERBS and not t.is_literal)
+        if not header_like or (k and body[k - 1].text != "."):
             continue
         nxt = body[k + 1].text.upper() if k + 1 < len(body) else ""
         nxt2 = body[k + 2].text if k + 2 < len(body) else ""
@@ -687,6 +690,16 @@ class _Analysis:
 
     # ---- classification helpers
 
+    def _item(self, name: str, s: Stmt) -> DataItem | None:
+        """Resolve a data name used in a rule; ambiguous names are noted, not guessed."""
+        defs = self.p.items.get(name.upper(), [])
+        if len(defs) > 1:
+            self.notes.append(
+                f"line {s.tok.src_line}: {name} has {len(defs)} definitions (OF/IN qualifiers "
+                f"are not resolved); the one at line {defs[0].src_line} was used"
+            )
+        return defs[0] if defs else None
+
     def _is_abend(self, para: str) -> bool:
         stmts = list(walk_all(self.trees[para]))
         ends = any(s.verb in ("CALL", "STOP") for s in stmts)
@@ -763,8 +776,16 @@ class _Analysis:
         """Every value `var` can hold, if it is only ever set from literals (else None).
         Without a VALUE clause it starts as low-values, which no literal equals."""
         it = self.p.item(var)
-        if it is None or not it.elementary:
+        if it is None or not it.elementary or len(self.p.items[var]) > 1:
             return None
+        root = _root(it)
+        if root.fd or root.section == "LINKAGE":
+            return None  # changed by READ / by the caller without being named
+        overlaid = {a.name for a in _ancestors(it)}
+        if any(a.redefines for a in _ancestors(it)) or any(
+            x.redefines in overlaid for r in self.p.roots for x in r.walk()
+        ):
+            return None  # REDEFINES: other names share the storage
         vals = {norm_value(it.values[0])} if it.values else {"<LOW-VALUES>"}
         affected = self._affected(var)
         conds = {c: v for c, (parent, v) in self.p.cond88.items() if parent.name == var}
@@ -972,7 +993,7 @@ class _Analysis:
         for k, t in enumerate(tgt_words):
             if t.u in self.p.items:
                 rounded = k + 1 < len(tgt_words) and tgt_words[k + 1].u == "ROUNDED"
-                targets.append((self.p.item(t.u), rounded))
+                targets.append((self._item(t.u, s), rounded))
         size_err = s.block("ON SIZE ERROR")
         sem = []
         for it, rounded in targets:
@@ -1003,7 +1024,7 @@ class _Analysis:
     def _string(self, s: Stmt) -> tuple[str, str]:
         w = [t.u for t in s.words]
         into = w.index("INTO")
-        target = self.p.item(s.words[into + 1].u)
+        target = self._item(s.words[into + 1].u, s)
         parts, delims, pending = [], [], []
         k = 1
         while k < into:
@@ -1023,7 +1044,7 @@ class _Analysis:
             if p.is_literal and p.text[:1] in "'\"":
                 sizes.append(len(p.text[1:-1].replace(p.text[0] * 2, p.text[0])))
             else:
-                it = self.p.item(p.u)
+                it = self._item(p.u, s)
                 sizes.append(it.length if it else None)
         names = " + ".join(p.text for p in parts)
         summary = f"Builds {target.name if target else '?'} from {names}"
@@ -1097,7 +1118,8 @@ class _Analysis:
             dom = self.domain(var)
             if dom is None:
                 self.notes.append(
-                    f"line {s.tok.src_line}: loop flag {var} is set from non-literal values; "
+                    f"line {s.tok.src_line}: the values of loop flag {var} cannot be bounded "
+                    "(non-literal assignment, file record, LINKAGE or REDEFINES); "
                     "unreachable-branch analysis skipped"
                 )
                 continue
@@ -1130,9 +1152,11 @@ class _Analysis:
         consequences = []
         for t in targets:
             others = [x for x in self.performers.get(t, []) if id(x) not in dead_ids]
-            key = next(
-                (breaks[id(a)] for x in others for a in x.ancestors() if id(a) in breaks), None
-            )
+            keys = [
+                next((breaks[id(a)] for a in x.ancestors() if id(a) in breaks), None)
+                for x in others
+            ]
+            key = keys[0] if keys and None not in keys and len(set(keys)) == 1 else None
             effects = self._work(t)
             work = self._actions(effects) if effects else ""
             if key:
@@ -1145,7 +1169,9 @@ class _Analysis:
                 lines = ", ".join(str(x.tok.src_line) for x in others)
                 consequences.append(f"{t} still runs from line(s) {lines}")
             else:
-                consequences.append(f"{t} never runs at all" + (f": {work}" if work else ""))
+                consequences.append(
+                    f"{t} is not PERFORMed anywhere else" + (f" ({work})" if work else "")
+                )
         what = self._actions(branch)
         summary = (
             f"Unreachable {label} branch: '{what}' never executes, because the loop "
