@@ -111,7 +111,7 @@ Modules talk only through these functions and the §4 files. No module prints ex
   - `Str.delimitedBySize(CobRecord, off, len, String... parts)`: STRING semantics; the target's tail is untouched.
   - `IndexedFile`: in-memory, key-ordered emulation loaded from line-sequential text. Supports `read(key)` → status `00`/`23`, `readAlt(altKey)` (first duplicate, insertion order), `rewrite`, sequential `next()`, and `writeFixed(Path)` in key order.
   - `LineSeq` reader, `FixedWriter`.
-- As built (package B): `read`/`readAlt`/`next` take a `Record into` and copy only on status 00; `next` gives 00, then 10, then 46; `sizeError(v, intDigits, scale, rounded)`; extras `IndexedFile.write`, `Display` (DISPLAY-exact formatting), `Zoned.move`, `Record.moveZoned`, `Num.div` (= cob_decimal_div), `Num.align` (osvs intermediate truncation). Text is ISO-8859-1 throughout.
+- As built (package B): `read`/`readAlt`/`next` take a `CobRecord into` and copy only on status 00; `next` gives 00, then 10, then 46; `sizeError(v, intDigits, scale, rounded)`; extras `IndexedFile.write`, `Display` (DISPLAY-exact formatting), `Zoned.move`, `CobRecord.moveZoned`, `Num.div` (= cob_decimal_div), `Num.align` (osvs intermediate truncation). Text is ISO-8859-1 throughout.
 - Every runtime method has JUnit tests. Expected values come from GnuCOBOL itself: a probe COBOL program's output is checked in as a golden file, not hand-computed.
 - Translated programs carry `// RULE <id>` comments that tie the code to the rule ids in `parse.json`.
 
