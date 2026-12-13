@@ -68,6 +68,7 @@ RunResult(program, dataset, side, rc, seconds, run_dir: Path, outputs: dict[str,
 FieldDiff(file, record, field, offset, length, cobol: str, java: str)
 Comparison(program, dataset, impl, files: dict[str, FileStats], stdout_equal: bool, rc_cobol: int, rc_java: int, diffs: list[FieldDiff])
     FieldDiff.file is the spec file name ("transact", "acctdata"); "stdout" for console lines
+    FieldDiff.cobol / .java hold the raw field text (ISO-8859-1), never pre-decoded; renderers decode
     FileStats(records_cobol, records_java, records_equal)
     .ok -> bool
 Fault(id, title, category, description)
@@ -90,7 +91,7 @@ zoned.decode(text: str, scale, signed) -> Decimal
 | `parity/javarun.py` | E | `build() -> Path` (mvn package, returns runtime jar); `compile_candidate(program, impl, source: Path) -> Path`; `run(program, dataset, impl="reference") -> RunResult` |
 | `parity/compare.py` | E | `compare(program, cobol: RunResult, java: RunResult) -> Comparison`; `verify(program, impl="reference", datasets=None) -> list[Comparison]` |
 | `parity/translate.py` | F | `translate(program, provider="claude", use_cache=True) -> Translation`; always writes the source to `out/<P>/impl/translated/<Class>.java` (that is `Translation.source`); cache in `cache/<PROGRAM>/` (committed) |
-| `parity/faults.py` | F | `FAULTS: list[Fault]`; `apply(program, fault_id) -> Path` (writes the patched source and compiles it to `impl/fault-<id>/classes`, so `verify --impl fault-<id>` works); `run_faults(program) -> list[FaultResult]` |
+| `parity/faults.py` | E | `FAULTS: list[Fault]`; `apply(program, fault_id) -> Path` (writes the patched source and compiles it to `impl/fault-<id>/classes`, so `verify --impl fault-<id>` works); `run_faults(program, datasets=None) -> list[FaultResult]` (tries `edge` first, stops at the first dataset that catches each fault) |
 
 Modules talk only through these functions and the §4 files. No module prints except `cli.py` and `report.py`. The others return data or raise `ParityError` from `parity/model.py`.
 
@@ -106,7 +107,7 @@ Modules talk only through these functions and the §4 files. No module prints ex
   - `Zoned`: decode/encode on `byte[]` with offset, length, scale, signed (facts 1–4).
   - `Num.fit(BigDecimal v, int intDigits, int scale, boolean signed, boolean rounded)`: COBOL store semantics. Not rounded means `RoundingMode.DOWN`; rounded means `HALF_UP`. Then high-order truncation. `Num.sizeError(...)` reports whether ON SIZE ERROR would trigger.
   - `Alpha.move(byte[], off, len, String)` pads with spaces or truncates on the right; `Alpha.get`.
-  - `Record`: a fixed `byte[]` that starts as low-values, with typed get/put by offset.
+  - `CobRecord`: a fixed `byte[]` that starts as low-values, with typed get/put by offset.
   - `Str.delimitedBySize(Record, off, len, String... parts)`: STRING semantics; the target's tail is untouched.
   - `IndexedFile`: in-memory, key-ordered emulation loaded from line-sequential text. Supports `read(key)` → status `00`/`23`, `readAlt(altKey)` (first duplicate, insertion order), `rewrite`, sequential `next()`, and `writeFixed(Path)` in key order.
   - `LineSeq` reader, `FixedWriter`.
