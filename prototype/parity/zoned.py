@@ -39,4 +39,4 @@ def decode(text: str, scale: int, signed: bool) -> Decimal:
     if not (body.isascii() and body.isdigit()):
         raise ParityError(f"invalid zoned decimal: {text!r}")
     value = Decimal(int(body)).scaleb(-scale)
-    return -value if negative else value
+    return value.copy_negate() if negative else value  # keeps negative zero (-0.00)

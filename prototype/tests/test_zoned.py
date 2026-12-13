@@ -45,3 +45,8 @@ def test_decode_rejects_ebcdic_overpunch():
 def test_decode_rejects_non_ascii_and_empty(text):
     with pytest.raises(ParityError):
         zoned.decode(text, 2, True)
+
+
+def test_decode_keeps_negative_zero():
+    v = zoned.decode("00000000000p", 2, True)
+    assert v == 0 and v.is_signed()

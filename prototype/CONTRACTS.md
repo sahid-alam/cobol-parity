@@ -30,7 +30,7 @@ Paths are relative to `prototype/` unless they start with `spike/`, which is `<r
 12. **A non-zero rate whose interest truncates to zero still writes a transaction** (amount `00000000000`). ADD into WS-TOTAL-INT (S9(9)V99) also drops high-order digits. Accounts with no TCATBAL rows are never rewritten.
 13. **`-std=ibm` turns on arithmetic-osvs:** some intermediate results are truncated to the largest target/operand scale, depending on the expression's shape (`A/C*C` with C a field truncates `A/C`). CBACT04C's `(A*B)/1200` is unaffected: the final quotient keeps 38+ digits.
 14. **MOVE of a signed field must copy the sign as stored** (including negative zero). Translate `MOVE WS-MONTHLY-INT TO TRAN-AMT` with a byte copy or `Zoned.move`, not decode-then-encode.
-15. **Indexed (BDB):** REWRITE of a missing key returns 21. A duplicate alternate key on WRITE returns 00. `cobc -x` needs the driver as the first source file.
+15. **Indexed (BDB):** REWRITE of a missing key returns 21. A duplicate alternate key on WRITE returns 00 when declared WITH DUPLICATES; for a unique alternate key, a sequential-access WRITE returns 21 (22 under random access). `cobc -x` needs the driver as the first source file.
 
 ## 3. Program spec
 
