@@ -94,7 +94,8 @@ _SUITE: dict[str, tuple[Fault, list[tuple[str, str]]]] = {
             ),
             [
                 (
-                    '    acctCurrCycCredit.moveLiteral("0");\n    acctCurrCycDebit.moveLiteral("0");\n',
+                    '    acctCurrCycCredit.moveLiteral("0");\n'
+                    '    acctCurrCycDebit.moveLiteral("0");\n',
                     "",
                 )
             ],
@@ -115,11 +116,13 @@ _SUITE: dict[str, tuple[Fault, list[tuple[str, str]]]] = {
                 ),
                 (
                     '            wsTotalInt.moveLiteral("0");\n',
-                    '            wsTotalInt.moveLiteral("0");\n            totalInt = BigDecimal.ZERO;\n',
+                    '            wsTotalInt.moveLiteral("0");\n'
+                    "            totalInt = BigDecimal.ZERO;\n",
                 ),
                 (
                     "wsTotalInt.store(wsTotalInt.value().add(wsMonthlyInt.value()));",
-                    f"totalInt = totalInt.add({_QUOTIENT}.setScale(2, java.math.RoundingMode.DOWN));",
+                    f"totalInt = totalInt.add({_QUOTIENT}"
+                    ".setScale(2, java.math.RoundingMode.DOWN));",
                 ),
                 (
                     "acctCurrBal.store(acctCurrBal.value().add(wsTotalInt.value()));",
