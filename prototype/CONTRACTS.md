@@ -133,6 +133,8 @@ Modules talk only through these functions and the §4 files. No module prints ex
 }
 ```
 
+**Additions approved (package C):** top-level `rules_skipped` {status_checks, flag_conditions, counters, boilerplate_paragraphs}; a synthetic `MAIN` paragraph for code before the first paragraph; statements carry `depth` and, when from a copybook, `copybook`/`copybook_line`; marker statements (`ELSE`, `WHEN`, `AT END`, `INVALID KEY`, `ON SIZE ERROR`, `NEXT SENTENCE`, `?`); `records` keys `NAME@line` for FILLER or duplicate 01s, entries may carry `occurs`, `redefines`, `value`, `conditions`, and `kind` may also be `packed`, `binary`, `float`, `edited`, `pointer`, `national`; STRING rules use kind `compute`; `Field` ends with `level`, `pic`; public helper `parse_source(source, copybooks, flags)` for programs without a spec.
+
 ## 9. Git and review
 
 - One branch per package: `pkg/<letter>-<name>`. Stay inside the owned files; touch shared files only by asking the lead.
