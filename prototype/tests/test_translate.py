@@ -96,6 +96,7 @@ def fake_verifier(monkeypatch, results, compile_errors=()):
     """results: list (per verify call) of comparison lists; compile_errors: per compile call."""
     calls = {"compile": 0, "verify": 0}
     errors = list(compile_errors)
+    paths.dataset_dir(PROGRAM, "edge").mkdir(parents=True, exist_ok=True)
 
     def compile_candidate(program, impl, source):
         assert impl == "translated" and source.is_file()
@@ -107,7 +108,10 @@ def fake_verifier(monkeypatch, results, compile_errors=()):
     def verify(program, impl="reference", datasets=None):
         assert impl == "translated"
         calls["verify"] += 1
-        return results[min(calls["verify"], len(results)) - 1]
+        result = results[min(calls["verify"], len(results)) - 1]
+        if isinstance(result, Exception):
+            raise result
+        return result
 
     monkeypatch.setattr(translate, "_verifier", lambda: (compile_candidate, verify))
     return calls
@@ -314,6 +318,52 @@ def test_repair_respects_max_rounds(env, monkeypatch):
     assert len(meta["rounds"]) == 3 and meta["equivalent"] is False
     assert "latest.json" not in cache_files()
     assert "Repair round 2" in env.prompts[2]
+
+
+def test_failed_live_rerun_never_replaces_the_verified_entry(env, monkeypatch):
+    fake_verifier(monkeypatch, [[cmp("edge")]])
+    translate.translate(PROGRAM)  # verified: java(0)
+    fake_verifier(monkeypatch, [[cmp("edge", ok=False)]])
+    translate.translate(PROGRAM, use_cache=False, max_rounds=1)  # java(1), java(2): both fail
+    t = translate.translate(PROGRAM)
+    assert t.cached and t.source.read_text() == java(0)
+    assert len(cache_files(".java")) == 2  # the verified entry plus the failed attempt
+
+    fake_verifier(monkeypatch, [[cmp("edge")]])
+    translate.translate(PROGRAM, use_cache=False)  # java(3) verified: promoted over java(0)
+    assert translate.translate(PROGRAM).source.read_text() == java(3)
+    assert len(cache_files(".java")) == 2
+
+
+def test_latest_pointing_at_an_unverified_entry_is_ignored(env, monkeypatch):
+    translate.translate(PROGRAM)  # unverified (no verifier)
+    key = cache_files(".java")[0].removesuffix(".java")
+    (translate.CACHE / PROGRAM / "latest.json").write_text(json.dumps({"key": key}))
+    monkeypatch.setattr(translate, "expanded_source", lambda *a: "  1 | CHANGED")
+    with pytest.raises(ParityError, match="no cached translation"):
+        translate.translate(PROGRAM, provider="cache")
+
+
+def test_verifier_failure_and_malformed_answer_are_fed_back(env, monkeypatch):
+    env.answers = [answer(0), "I could not do it.", answer(2)]
+    hang = ParityError("java translated timed out after 60s on edge")
+    fake_verifier(monkeypatch, [hang, [cmp("edge", ok=False)], [cmp("edge")]])
+    t = translate.translate(PROGRAM)
+    assert "timed out after 60s" in env.prompts[1]
+    assert "Your last answer was rejected (model answer has no fenced code block)" in env.prompts[2]
+    assert java(0) in env.prompts[2]  # the malformed answer kept the previous source
+    assert t.source.read_text() == java(2)
+    key = translate.cache_key(env.prompts[0], "claude", "fake-model")
+    rounds = json.loads((translate.CACHE / PROGRAM / f"{key}.json").read_text())["rounds"]
+    assert [r["round"] for r in rounds] == [0, 1, 2] and "answer_error" in rounds[1]
+
+
+def test_repair_needs_datasets(env, monkeypatch):
+    fake_verifier(monkeypatch, [[cmp("edge")]])
+    shutil.rmtree(paths.program_dir(PROGRAM) / "datasets")
+    with pytest.raises(ParityError, match="parity gen"):
+        translate.translate(PROGRAM)
+    assert len(cache_files(".java")) == 1  # the paid generation is kept
 
 
 def test_repair_disabled(env, monkeypatch):

@@ -546,23 +546,38 @@ def _first_diff(comparisons: list[Comparison]) -> dict | None:
     return None
 
 
+def _promote(program: str, slot: str, key: str, source: str, meta: dict) -> None:
+    """A verified attempt becomes the entry for its key and the replay target."""
+    meta["equivalent"] = True
+    _save_entry(program, key, source, meta)
+    if slot != key:
+        for ext in (".java", ".json"):
+            (_cache_dir(program) / f"{slot}{ext}").unlink(missing_ok=True)
+    _mark_latest(program, key, meta)
+
+
 def _repair_loop(
-    program: str, key: str, prompt: str, source: str, meta: dict, call, max_rounds: int
+    program: str, slot: str, prompt: str, source: str, meta: dict, call, max_rounds: int
 ) -> str:
-    """Compile + verify, feed failures back; returns the final source. Meta is saved after every
-    step so a crash never loses a paid generation."""
+    """Compile + verify, feed failures back; returns the final source. The attempt is saved
+    under `slot` after every step, so a crash never loses a paid generation."""
     verifier = _verifier()
     if verifier is None:
         meta["verified"] = "unavailable (parity.javarun / parity.compare not installed)"
-        _save_entry(program, key, source, meta)
+        _save_entry(program, slot, source, meta)
         return source
+    if not paths.datasets(program):
+        raise ParityError(f"no datasets for {program}: run `parity gen {program}` before repair")
     compile_candidate, verify = verifier
     pkg, cls = _class_name(program)
     rules = None
     rounds = meta.setdefault("rounds", [])
     start = len(rounds)
+    answer_error = None
     for i in range(start, start + max_rounds + 1):
         rec: dict = {"round": i}
+        if answer_error:  # this round re-checks the previous source
+            rec["answer_error"], answer_error = answer_error, None
         out = _write_out(program, source)
         try:
             compile_candidate(program, "translated", out)
@@ -570,22 +585,28 @@ def _repair_loop(
             rec |= {"compile_ok": False, "error": _head(str(e), 5)}
             feedback = compile_feedback(str(e))
         else:
-            comparisons = verify(program, impl="translated")
-            ok = sum(1 for c in comparisons if c.ok)
-            rec |= {"compile_ok": True, "datasets_ok": ok, "datasets_total": len(comparisons),
-                    "first_diff": _first_diff(comparisons)}  # fmt: skip
-            if comparisons and ok == len(comparisons):
-                rounds.append(rec)
-                meta["equivalent"] = True
-                _save_entry(program, key, source, meta)
-                _mark_latest(program, key, meta)
-                return source
-            if rules is None:
-                rules = _parse(program).get("rules", [])
-            feedback = diff_feedback(program, comparisons, rules)
+            rec["compile_ok"] = True
+            try:  # datasets exist, so a failure here is the candidate's (hang, crash)
+                comparisons = verify(program, impl="translated")
+            except ParityError as e:
+                rec["error"] = _head(str(e), 5)
+                feedback = f"**The verifier could not finish running the Java:**\n\n```\n{e}\n```"
+            else:
+                ok = sum(1 for c in comparisons if c.ok)
+                rec |= {"datasets_ok": ok, "datasets_total": len(comparisons),
+                        "first_diff": _first_diff(comparisons)}  # fmt: skip
+                if comparisons and ok == len(comparisons):
+                    rounds.append(rec)
+                    _promote(program, slot, meta["key"], source, meta)
+                    return source
+                if rules is None:
+                    rules = _parse(program).get("rules", [])
+                feedback = diff_feedback(program, comparisons, rules)
+        if rec.get("answer_error"):
+            feedback += f"\n\nYour last answer was rejected ({rec['answer_error']})."
         rounds.append(rec)
         meta["equivalent"] = False
-        _save_entry(program, key, source, meta)
+        _save_entry(program, slot, source, meta)
         if i == start + max_rounds:
             break
         slots = {"prompt": prompt, "round": str(i + 1), "source": source, "feedback": feedback}
@@ -593,8 +614,11 @@ def _repair_loop(
         text, used = call(_fill("repair", slots))
         meta["seconds"] = round(meta.get("seconds", 0) + time.perf_counter() - t0, 1)
         meta["model_used"] = used
-        source = extract_java(text, pkg, cls)
-        _save_entry(program, key, source, meta)
+        try:
+            source = extract_java(text, pkg, cls)
+        except ParityError as e:  # a malformed answer costs its round; keep the last source
+            answer_error = str(e)
+        _save_entry(program, slot, source, meta)
     return source
 
 
@@ -627,8 +651,10 @@ def translate(
 
     if use_cache or provider == "cache":
         exact = _load_entry(program, key)
+        latest = _load_entry(program, _latest_key(program))
+        latest = latest if latest and latest[1].get("equivalent") is True else None
         hit = exact if exact and exact[1].get("equivalent") is not False else None
-        hit = hit or _load_entry(program, _latest_key(program)) or exact
+        hit = hit or latest or exact
         if hit:
             source, meta = hit
             return Translation(
@@ -659,9 +685,15 @@ def translate(
         "equivalent": None,  # unknown until verified
         "rounds": [],
     }
-    _save_entry(program, key, source, meta)
+    # a verified entry is never overwritten by a new attempt: that goes to a sibling slot and
+    # replaces the entry only once it is verified too (`_promote`)
+    known = _load_entry(program, key)
+    slot = key
+    if known and known[1].get("equivalent") is True:
+        slot = f"{key}-{datetime.now(UTC):%Y%m%dT%H%M%S%f}"
+    _save_entry(program, slot, source, meta)
     if repair:
-        source = _repair_loop(program, key, prompt, source, meta, call, max_rounds)
+        source = _repair_loop(program, slot, prompt, source, meta, call, max_rounds)
     return Translation(
         source=_write_out(program, source),
         cached=False,
