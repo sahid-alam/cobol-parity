@@ -38,8 +38,23 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "21", cache: maven }
-      - run: sudo apt-get update && sudo apt-get install -y gnucobol3
+      # GnuCOBOL 3.2 (Ubuntu ships 3.1.2; the byte-level facts in CONTRACTS §2 were pinned on 3.2)
+      - run: sudo apt-get update && sudo apt-get install -y libdb-dev libgmp-dev libncurses-dev
+      - id: cobol-cache
+        uses: actions/cache@v5
+        with: { path: ~/gnucobol, key: gnucobol-3.2-ubuntu-24.04-v1 }
+      - if: steps.cobol-cache.outputs.cache-hit != 'true'
+        working-directory: /tmp
+        run: |
+          curl -fsSL https://ftp.gnu.org/gnu/gnucobol/gnucobol-3.2.tar.xz | tar xJ
+          cd gnucobol-3.2 && ./configure --prefix=$HOME/gnucobol --with-db && make -j"$(nproc)" && make install
+      - run: |
+          echo "$HOME/gnucobol/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$HOME/gnucobol/lib" >> "$GITHUB_ENV"
+      - run: cobc --version | head -1
       - run: pip install -e '.[dev]'
+      - name: tests that need GnuCOBOL
+        run: pytest -q
       - name: verify COBOL vs Java
         if: hashFiles('prototype/parity/compare.py') != ''
         run: parity gen CBACT04C && parity verify CBACT04C && parity faults CBACT04C
