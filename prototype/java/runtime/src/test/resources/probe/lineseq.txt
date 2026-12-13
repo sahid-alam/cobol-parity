@@ -1,0 +1,7 @@
+ABC
+exact10chr
+
+CRLF
+tab	here
+highé
+last
