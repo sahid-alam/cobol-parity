@@ -142,7 +142,7 @@ def do_translate(con: Console, program: str, provider: str = "claude", use_cache
         t = translate(program, provider=provider, use_cache=use_cache)
     src = Path(t.source)
     if t.cached:
-        cached = Text("hit (replayed from cache)", style="ok")
+        cached = Text(f"hit ({getattr(t, 'note', '') or 'replayed from cache'})", style="ok")
     elif use_cache:
         cached = Text("miss (translated live, now cached)", style="warn")
     else:
