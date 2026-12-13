@@ -88,3 +88,4 @@ class Translation:
     seconds: float
     provider: str  # "claude", "cache"
     model: str = ""
+    note: str = ""  # "live", "exact cache hit", or "fallback to last verified translation"

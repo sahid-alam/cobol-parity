@@ -73,7 +73,7 @@ Comparison(program, dataset, impl, files: dict[str, FileStats], stdout_equal: bo
     .ok -> bool
 Fault(id, title, category, description)
 FaultResult(fault: Fault, caught: bool, first_diff: FieldDiff | None, detail: str)
-Translation(source: Path, cached: bool, seconds: float, provider: str, model: str)
+Translation(source: Path, cached: bool, seconds: float, provider: str, model: str, note: str)
 zoned.encode(value: Decimal, int_digits, scale, signed, *, move=False) -> str   # facts 1, 3, 4
 zoned.decode(text: str, scale, signed) -> Decimal
 ```
