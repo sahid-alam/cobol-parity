@@ -1,0 +1,18 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. ADD25.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT OUT-FILE ASSIGN TO 'B.DAT'.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  OUT-FILE.
+       01  OUT-REC.
+           05 OUT-FEE PIC S9(5)V99.
+       PROCEDURE DIVISION.
+           OPEN OUTPUT OUT-FILE
+           MOVE 0 TO OUT-FEE
+           ADD 25 TO OUT-FEE
+           WRITE OUT-REC
+           CLOSE OUT-FILE
+           STOP RUN.
