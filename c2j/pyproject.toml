@@ -1,0 +1,19 @@
+[project]
+name = "c2j"
+version = "0.1.0"
+description = "Convert a COBOL codebase into a runnable Java (Maven) project with Claude"
+requires-python = ">=3.11"
+dependencies = ["rich>=13"]
+
+[project.scripts]
+c2j = "c2j.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["c2j"]
+
+[tool.setuptools.package-data]
+c2j = ["prompts/*.md", "scaffold/java/**/*.java"]

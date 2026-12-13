@@ -18,3 +18,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .claude/
+c2j/.venv/
+**/target/
+**/.c2j/work/
+**/.c2j/platform-classes/
