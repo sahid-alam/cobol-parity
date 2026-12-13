@@ -47,12 +47,15 @@ class Comparison:
     impl: str
     files: dict[str, FileStats] = field(default_factory=dict)
     stdout_equal: bool = True
+    rc_cobol: int = 0
+    rc_java: int = 0
     diffs: list[FieldDiff] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
         return (
             self.stdout_equal
+            and self.rc_cobol == self.rc_java
             and not self.diffs
             and all(
                 s.records_cobol == s.records_java == s.records_equal for s in self.files.values()

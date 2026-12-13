@@ -39,3 +39,9 @@ def test_roundtrip(text):
 def test_decode_rejects_ebcdic_overpunch():
     with pytest.raises(ParityError):
         zoned.decode("00123{", 2, True)
+
+
+@pytest.mark.parametrize("text", ["00123{", "0001²s", ""])
+def test_decode_rejects_non_ascii_and_empty(text):
+    with pytest.raises(ParityError):
+        zoned.decode(text, 2, True)

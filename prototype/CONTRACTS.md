@@ -60,7 +60,7 @@ Data integrity:
 ```python
 RunResult(program, dataset, side, rc, seconds, run_dir: Path, outputs: dict[str, Path], stdout: Path)
 FieldDiff(file, record, field, offset, length, cobol: str, java: str)
-Comparison(program, dataset, impl, files: dict[str, FileStats], stdout_equal: bool, diffs: list[FieldDiff])
+Comparison(program, dataset, impl, files: dict[str, FileStats], stdout_equal: bool, rc_cobol: int, rc_java: int, diffs: list[FieldDiff])
     FieldDiff.file is the spec file name ("transact", "acctdata"); "stdout" for console lines
     FileStats(records_cobol, records_java, records_equal)
     .ok -> bool
@@ -83,7 +83,7 @@ zoned.decode(text: str, scale, signed) -> Decimal
 | `parity/report.py` | D | `save_results(program, name, items) -> Path`; `build_report(program) -> Path`; rich rendering helpers used by cli |
 | `parity/javarun.py` | E | `build() -> Path` (mvn package, returns runtime jar); `compile_candidate(program, impl, source: Path) -> Path`; `run(program, dataset, impl="reference") -> RunResult` |
 | `parity/compare.py` | E | `compare(program, cobol: RunResult, java: RunResult) -> Comparison`; `verify(program, impl="reference", datasets=None) -> list[Comparison]` |
-| `parity/translate.py` | F | `translate(program, provider="claude", use_cache=True) -> Translation`; cache in `cache/<PROGRAM>/` (committed) |
+| `parity/translate.py` | F | `translate(program, provider="claude", use_cache=True) -> Translation`; always writes the source to `out/<P>/impl/translated/<Class>.java` (that is `Translation.source`); cache in `cache/<PROGRAM>/` (committed) |
 | `parity/faults.py` | F | `FAULTS: list[Fault]`; `apply(program, fault_id) -> Path` (writes the patched source and compiles it to `impl/fault-<id>/classes`, so `verify --impl fault-<id>` works); `run_faults(program) -> list[FaultResult]` |
 
 Modules talk only through these functions and the §4 files. No module prints except `cli.py` and `report.py`. The others return data or raise `ParityError` from `parity/model.py`.
@@ -129,7 +129,8 @@ Modules talk only through these functions and the §4 files. No module prints ex
 ## 9. Git and review
 
 - One branch per package: `pkg/<letter>-<name>`. Stay inside the owned files; touch shared files only by asking the lead.
-- CLI exit codes: 0 all good, 1 behaviour mismatch or a planted fault not caught, 2 error (ParityError, build failure).
+- CLI exit codes: 0 all good, 1 behaviour mismatch, a planted fault not caught, or (for `report`) a verdict other than EQUIVALENT incl. INCOMPLETE, 2 error (ParityError, build failure).
+- The verdict EQUIVALENT requires: the translated implementation verified on every non-abend dataset currently on disk, equal rc, and a non-empty fault suite with every fault caught. Anything less is INCOMPLETE. Never show green on zero records compared.
 - Before handing back: `ruff check`, `ruff format --check`, `pytest`, `mvn -q verify` must all pass.
 - Handback note: what was built, how it was tested, and known gaps.
 - Every package then gets an independent review agent (code plus this contract only), then the lead's review, then merge.

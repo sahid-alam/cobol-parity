@@ -36,7 +36,7 @@ def decode(text: str, scale: int, signed: bool) -> Decimal:
             raise ParityError(f"negative sign in unsigned field: {text!r}")
         last, negative = _NEG[last], True
     body = text[:-1] + last
-    if not body.isdigit():
+    if not (body.isascii() and body.isdigit()):
         raise ParityError(f"invalid zoned decimal: {text!r}")
     value = Decimal(int(body)).scaleb(-scale)
     return -value if negative else value
