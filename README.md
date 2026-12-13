@@ -8,6 +8,10 @@ Point it at a COBOL codebase and it gives you a complete Maven project:
 
 The AI is Claude.
 
+**Demo video (3.5 min, with paused captions and infographics):** [`c2j-demo/c2j-demo-full.mp4`](c2j-demo/c2j-demo-full.mp4). It shows the CardDemo codebase going through scan, parallel conversion, the sandboxed agent in Docker, the converted JCL jobs and a CICS screen running, and the results.
+
+![results](c2j-demo/full-199.png)
+
 ```sh
 cd c2j
 uv venv && uv pip install -e .            # or: pip install -e .
