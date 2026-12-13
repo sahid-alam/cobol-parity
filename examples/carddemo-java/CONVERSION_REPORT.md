@@ -145,5 +145,5 @@ Programs converted and compiling: **44/44**
 | READCARD | 0 | ok |
 | READCUST | 0 | ok |
 | READXREF | 0 | ok |
-| TRANREPT | 16 | abend |
-| WAITSTEP | -1 | timeout |
+| TRANREPT | 0 | ok |
+| WAITSTEP | 0 | ok |

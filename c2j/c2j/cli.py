@@ -25,7 +25,7 @@ con = Console()
 STYLE = {"ok": "green", "failed": "red", "cached": "cyan", "pending": "dim"}
 
 
-def show_scan(cb) -> None:
+def show_scan(cb, brief: bool = False) -> None:
     kinds = Counter(p.kind for p in cb.programs)
     con.print(Panel.fit(
         f"[bold]{cb.root}[/]\n"
@@ -33,6 +33,8 @@ def show_scan(cb) -> None:
         f"COBOL lines [bold]{sum(p.lines for p in cb.programs):,}[/] · copybooks [bold]{len(cb.copybooks)}[/] · "
         f"BMS maps [bold]{len(cb.maps)}[/] · JCL jobs [bold]{len(cb.jobs)}[/] · CICS transids [bold]{len(cb.transids)}[/]",
         title="Codebase", border_style="cyan"))
+    if brief:
+        return
     t = Table(title="Programs and boundaries", title_justify="left", expand=True)
     for c in ("Program", "Kind", "Lines", "Features", "Calls / XCTL / LINK", "Files (DD)"):
         t.add_column(c, overflow="fold")
@@ -54,7 +56,7 @@ def cmd_convert(a) -> int:
         return 2
     t0 = time.time()
     cb = scan(repo)
-    show_scan(cb)
+    show_scan(cb, a.brief)
     only = [x.strip().upper() for x in a.only.split(",")] if a.only else None
     try:
         llm = Claude(a.model, a.effort)
@@ -199,6 +201,7 @@ def main(argv=None) -> int:
     c.add_argument("--sandbox", choices=["local", "docker"], default="local",
                    help="where the agent's compile/run checks execute (docker: throwaway container, no network)")
     c.add_argument("--no-smoke", action="store_true", help="skip running the JCL jobs after the build")
+    c.add_argument("--brief", action="store_true", help="codebase summary only, no per-program table")
     c.set_defaults(fn=cmd_convert)
     r = sub.add_parser("run", help="run the converted app: list | run PROG | job JOB | cics PROG")
     r.add_argument("project")
