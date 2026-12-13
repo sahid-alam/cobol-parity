@@ -1,29 +1,34 @@
 """`parity translate`: an LLM writes the Java translation; the verifier judges it (CONTRACTS §6).
 
-Context is built deterministically from the parser (`parse.json`), the program spec, the
-contract (§2 facts, §7 entry), the runtime API (generated from the Java sources, so it cannot
-drift) and the COBOL source with copybooks expanded by `cobc -E`. The rendered prompt
-(`prompts/translate-v1.md`) goes to the Claude Code CLI; the single Java code block in the answer
-is written to `out/<P>/impl/translated/<Class>.java`.
+Context is built deterministically and generically from the parser (`parse.json`), the program
+spec (harness interface), the GnuCOBOL dialect rules (`prompts/dialect-gnucobol-ibm.md`), the
+runtime API (generated from the Java sources, so it cannot drift) and the COBOL source with
+copybooks expanded by `cobc -E`. No program-specific facts or expected values go in. The rendered
+prompt (`prompts/translate-v2.md`) goes to the Claude Code CLI; the single Java code block in the
+answer is written to `out/<P>/impl/translated/<Class>.java`.
 
 With `repair=True` the candidate is compiled (`javarun.compile_candidate`) and verified
-(`compare.verify`); javac errors or a compact field-level diff summary go back to the model for
-a corrected full file, at most `max_rounds` times. Expected outputs are never sent, only the first
-few differing fields per dataset.
+(`compare.verify`). What goes back to the model for a corrected full file, at most `max_rounds`
+times: javac errors, a truncated verifier error, a rejected answer's format error, or a compact
+field-level diff summary (the first few differing fields per failing dataset, with the COBOL and
+Java values of those fields). Never whole expected records or files.
 
-Cache (`cache/<P>/`, committed): `<key>.java` + `<key>.json`, where key = sha256(prompt version,
-provider, model, rendered prompt); the meta records the rounds. `latest.json` names the newest
-entry whose final source was verified equivalent on every dataset.
+Cache (`cache/<P>/`, committed), key = sha256(prompt version, provider, model, rendered prompt):
+  * `<key>.prompt.md`: the exact prompt sent, for audit.
+  * `<key>.<timestamp>.json` (+ `.java`, or `.answer.md` for an answer with no valid Java): every
+    attempt, failed ones included, with its repair rounds.
+  * `<key>.java` + `<key>.json`: the entry: the verified attempt if there is one (a later failed
+    attempt never replaces it), otherwise the latest attempt; `history` lists every attempt.
+  * `latest.json`: the newest entry verified equivalent on every dataset (provider and model
+    recorded).
 
-Precedence:
-  * `use_cache=True` (default): the exact key, unless that entry is known not to be equivalent;
-    else `latest.json`; else the exact entry anyway; else a live call. So a changed prompt (or
-    parser output) replays the last verified translation instead of stalling a demo; use
-    `use_cache=False` (`parity translate --no-cache`) to regenerate. A hit is a pure replay: no
-    model call, no compile, no verify (`parity verify --impl translated` does that).
-  * `use_cache=False`: always live (then repaired and cached under its key).
-  * `provider="cache"`: as `use_cache=True` but never live: ParityError when nothing is cached.
-    Works without cobc or the parser (falls back to `latest.json`).
+Precedence (`use_cache=True`, the default):
+  1. the exact key, only if its entry is verified equivalent (`note`: exact cache hit);
+  2. else `latest.json`'s verified entry (`note`: fallback, e.g. after the prompt changed);
+  3. else a live call.
+`use_cache=False` always goes live. `provider="cache"` is steps 1-2 or ParityError, and works
+without cobc or the parser. A replay is pure: no model call, no compile, no verify (`parity
+verify --impl translated` does that).
 """
 
 from __future__ import annotations
@@ -38,14 +43,14 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from parity import paths, report
+from parity import parse, paths, report
 from parity.model import Comparison, ParityError, Translation
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 PROMPTS = paths.PROTO / "prompts"
+DIALECT = PROMPTS / "dialect-gnucobol-ibm.md"
 CACHE = paths.PROTO / "cache"
 RUNTIME_SRC = paths.PROTO / "java/runtime/src/main/java/com/cobolparity/runtime"
-CONTRACTS = paths.PROTO / "CONTRACTS.md"
 
 CLAUDE_MODEL = "claude-opus-5-5"  # pinned full id: it is part of the cache key
 CLAUDE_EFFORT = "high"
@@ -61,15 +66,18 @@ CLAUDE_CMD = [
     "json",  # result text plus is_error and the models actually used
     "--tools",
     "",  # no tools: a pure text completion
+    "--safe-mode",  # no CLAUDE.md, skills, plugins, hooks, MCP servers or custom agents
     "--no-session-persistence",
-    "--strict-mcp-config",  # no MCP servers
+    "--strict-mcp-config",
     "--setting-sources",
-    "",  # no user/project settings, hooks or CLAUDE.md
+    "",  # no user/project settings
 ]
 
 DIFF_DATASETS = 4  # failing datasets described per repair round
 DIFF_FIELDS = 3  # field diffs shown per dataset
 FEEDBACK_LINES = 40  # javac / stderr lines fed back
+ERROR_LINES = 20  # verifier exception lines fed back
+ANSWER_CHARS = 20_000  # a rejected answer shown back to the model
 
 
 # ---------------------------------------------------------------- context
@@ -81,13 +89,6 @@ def _class_name(program: str) -> tuple[str, str]:
 
 
 def _parse(program: str) -> dict:
-    """Package C's parser (lazy: it lives on its own branch until merged)."""
-    try:
-        parse = importlib.import_module("parity.parse")
-    except ModuleNotFoundError as e:
-        if e.name != "parity.parse":
-            raise
-        raise ParityError("parity parse is not available yet (parity/parse.py)") from None
     return parse.parse(program)
 
 
@@ -198,21 +199,8 @@ def runtime_api(src: Path = RUNTIME_SRC) -> str:
     return "\n".join(out).strip()
 
 
-def _contract_section(number: int) -> str:
-    text = CONTRACTS.read_text()
-    m = re.search(rf"^## {number}\..*?\n(.*?)(?=^## |\Z)", text, re.M | re.S)
-    if not m:
-        raise ParityError(f"CONTRACTS.md has no section {number}")
-    return m[1].strip()
-
-
-def _java_contract() -> str:
-    """§7 up to the runtime bullets: entry, env and exit code. The API itself comes generated
-    from the sources (§7's minimum-API bullets predate the built runtime's names)."""
-    return _contract_section(7).split("- **Runtime library", 1)[0].strip()
-
-
 def _harness(program: str) -> str:
+    """The harness interface from the program spec: entry, env vars, formats, exit code."""
     spec = paths.load_spec(program)
     pkg, cls = _class_name(program)
     lines = [
@@ -247,6 +235,11 @@ def _harness(program: str) -> str:
                 f"  - bytes {start}-{end} of `{f['name']}` ({why}) are masked in the compare, "
                 "but must still be produced in the COBOL format."
             )
+    lines += [
+        "- stdout must be byte-identical to the COBOL program's DISPLAY output, line for line.",
+        "- Exit code 0 when the program ends normally; 16 after an abend (`CALL 'CEE3ABD'`), with "
+        "everything written so far flushed.",
+    ]
     driver = spec.get("driver")
     if driver:
         code = [
@@ -325,8 +318,7 @@ def build_context(program: str) -> dict[str, str]:
         "package": pkg,
         "class": cls,
         "harness": _harness(program),
-        "java_contract": _java_contract(),
-        "facts": _contract_section(2),
+        "dialect": DIALECT.read_text().strip(),
         "files": _files(data),
         "records": _records(data),
         "rules": _rules(data),
@@ -419,11 +411,8 @@ def _cache_dir(program: str) -> Path:
     return CACHE / program.upper()
 
 
-def _save_entry(program: str, key: str, source: str, meta: dict) -> None:
-    d = _cache_dir(program)
-    d.mkdir(parents=True, exist_ok=True)
-    (d / f"{key}.java").write_text(source)
-    (d / f"{key}.json").write_text(json.dumps(meta, indent=2) + "\n")
+def _write_json(path: Path, data: dict) -> None:
+    path.write_text(json.dumps(data, indent=2) + "\n")
 
 
 def _load_entry(program: str, key: str | None) -> tuple[str, dict] | None:
@@ -441,9 +430,44 @@ def _latest_key(program: str) -> str | None:
     return json.loads(f.read_text()).get("key") if f.is_file() else None
 
 
-def _mark_latest(program: str, key: str, meta: dict) -> None:
-    latest = {"key": key, "model": meta.get("model"), "updated": _now()}
-    (_cache_dir(program) / "latest.json").write_text(json.dumps(latest, indent=2) + "\n")
+def _summary(meta: dict) -> dict:
+    return {
+        "attempt": meta["attempt"],
+        "created": meta["created"],
+        "model_used": meta.get("model_used"),
+        "seconds": meta.get("seconds"),
+        "rounds": len(meta.get("rounds", [])),
+        "equivalent": meta.get("equivalent"),
+    }
+
+
+def _save_attempt(program: str, meta: dict, source: str | None, answer: str | None) -> None:
+    """Write the attempt's own files, then update the entry and `latest.json`.
+
+    A verified entry is only ever replaced by another verified attempt; `latest.json` only ever
+    names a verified entry with its provider and model recorded."""
+    d, key, slot = _cache_dir(program), meta["key"], meta["attempt"]
+    d.mkdir(parents=True, exist_ok=True)
+    if source is not None:
+        (d / f"{slot}.java").write_text(source)
+    if answer is not None:
+        (d / f"{slot}.answer.md").write_text(answer)
+    _write_json(d / f"{slot}.json", meta)
+
+    entry_meta = d / f"{key}.json"
+    entry = json.loads(entry_meta.read_text()) if entry_meta.is_file() else None
+    history = [h for h in (entry or {}).get("history", []) if h["attempt"] != slot]
+    history.append(_summary(meta))
+    verified = meta.get("equivalent") is True
+    keep = entry and entry.get("equivalent") is True and entry.get("attempt") != slot
+    if source is not None and (verified or not keep):
+        (d / f"{key}.java").write_text(source)
+        _write_json(entry_meta, meta | {"history": history})
+    else:
+        _write_json(entry_meta, (entry or meta) | {"history": history})
+    if verified and meta.get("provider") and meta.get("model"):
+        latest = {"key": key, "model": meta["model"], "updated": _now()}
+        _write_json(d / "latest.json", latest)
 
 
 def _out_path(program: str) -> Path:
@@ -452,7 +476,10 @@ def _out_path(program: str) -> Path:
 
 
 def _write_out(program: str, source: str) -> Path:
+    """Write the translated source; a changed source makes the last translated verdict stale."""
     out = _out_path(program)
+    if not out.is_file() or out.read_text() != source:
+        (report.results_dir(program) / "verify-translated.json").unlink(missing_ok=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(source)
     return out
@@ -462,7 +489,7 @@ def _write_out(program: str, source: str) -> Path:
 
 
 def _verifier():
-    """Package E's (compile_candidate, verify), or None while it hasn't landed."""
+    """Package E's (compile_candidate, verify), or None while it isn't installed."""
     try:
         javarun = importlib.import_module("parity.javarun")
         compare = importlib.import_module("parity.compare")
@@ -499,11 +526,9 @@ def compile_feedback(error: str) -> str:
 def diff_feedback(program: str, comparisons: list[Comparison], rules: list[dict]) -> str:
     """Field-level evidence only: which fields differ and how, never whole expected records."""
     bad = [c for c in comparisons if not c.ok]
-    metas = report.dataset_meta(program)
     out = [f"**{len(comparisons) - len(bad)} of {len(comparisons)} datasets match.**"]
     for c in bad[:DIFF_DATASETS]:
-        tags = ", ".join(metas.get(c.dataset, {}).get("tags", []))
-        out.append(f"\nDataset `{c.dataset}`" + (f" (tags: {tags})" if tags else "") + ":")
+        out.append(f"\nDataset `{c.dataset}`:")  # no tags: they name the cases (hints)
         if c.rc_cobol != c.rc_java:
             out.append(f"- exit code: COBOL {c.rc_cobol}, Java {c.rc_java}")
             stderr = paths.run_dir(program, c.dataset, f"java:{c.impl}") / "stderr.txt"
@@ -546,83 +571,98 @@ def _first_diff(comparisons: list[Comparison]) -> dict | None:
     return None
 
 
-def _promote(program: str, slot: str, key: str, source: str, meta: dict) -> None:
-    """A verified attempt becomes the entry for its key and the replay target."""
-    meta["equivalent"] = True
-    _save_entry(program, key, source, meta)
-    if slot != key:
-        for ext in (".java", ".json"):
-            (_cache_dir(program) / f"{slot}{ext}").unlink(missing_ok=True)
-    _mark_latest(program, key, meta)
-
-
-def _repair_loop(
-    program: str, slot: str, prompt: str, source: str, meta: dict, call, max_rounds: int
+def _run_attempt(
+    program: str, prompt: str, meta: dict, text: str, call, verifier, max_rounds: int
 ) -> str:
-    """Compile + verify, feed failures back; returns the final source. The attempt is saved
-    under `slot` after every step, so a crash never loses a paid generation."""
-    verifier = _verifier()
-    if verifier is None:
-        meta["verified"] = "unavailable (parity.javarun / parity.compare not installed)"
-        _save_entry(program, slot, source, meta)
-        return source
-    if not paths.datasets(program):
-        raise ParityError(f"no datasets for {program}: run `parity gen {program}` before repair")
-    compile_candidate, verify = verifier
+    """Check the answer, compile, verify, and feed every failure back, at most `max_rounds`
+    times; returns the last valid source. The attempt is saved after every step, so a crash or
+    a malformed answer never loses a paid generation. Without a verifier: one check, no repair."""
     pkg, cls = _class_name(program)
-    rules = None
-    rounds = meta.setdefault("rounds", [])
-    start = len(rounds)
-    answer_error = None
-    for i in range(start, start + max_rounds + 1):
+    rounds = meta["rounds"]
+    good = None  # the last answer with valid Java
+    for i in range(max_rounds + 1):
         rec: dict = {"round": i}
-        if answer_error:  # this round re-checks the previous source
-            rec["answer_error"], answer_error = answer_error, None
-        out = _write_out(program, source)
-        try:
-            compile_candidate(program, "translated", out)
-        except ParityError as e:
-            rec |= {"compile_ok": False, "error": _head(str(e), 5)}
-            feedback = compile_feedback(str(e))
-        else:
-            rec["compile_ok"] = True
-            try:  # datasets exist, so a failure here is the candidate's (hang, crash)
-                comparisons = verify(program, impl="translated")
-            except ParityError as e:
-                rec["error"] = _head(str(e), 5)
-                feedback = f"**The verifier could not finish running the Java:**\n\n```\n{e}\n```"
-            else:
-                ok = sum(1 for c in comparisons if c.ok)
-                rec |= {"datasets_ok": ok, "datasets_total": len(comparisons),
-                        "first_diff": _first_diff(comparisons)}  # fmt: skip
-                if comparisons and ok == len(comparisons):
-                    rounds.append(rec)
-                    _promote(program, slot, meta["key"], source, meta)
-                    return source
-                if rules is None:
-                    rules = _parse(program).get("rules", [])
-                feedback = diff_feedback(program, comparisons, rules)
-        if rec.get("answer_error"):
-            feedback += f"\n\nYour last answer was rejected ({rec['answer_error']})."
-        rounds.append(rec)
-        meta["equivalent"] = False
-        _save_entry(program, slot, source, meta)
-        if i == start + max_rounds:
-            break
-        slots = {"prompt": prompt, "round": str(i + 1), "source": source, "feedback": feedback}
-        t0 = time.perf_counter()
-        text, used = call(_fill("repair", slots))
-        meta["seconds"] = round(meta.get("seconds", 0) + time.perf_counter() - t0, 1)
-        meta["model_used"] = used
         try:
             source = extract_java(text, pkg, cls)
-        except ParityError as e:  # a malformed answer costs its round; keep the last source
-            answer_error = str(e)
-        _save_entry(program, slot, source, meta)
-    return source
+        except ParityError as e:
+            source = None
+            rec["answer_error"] = str(e)
+            feedback = f"**Your answer was rejected:** {e}."
+        else:
+            good = source
+            _write_out(program, source)
+        if source is not None and verifier is None:
+            rounds.append(rec)
+            _save_attempt(program, meta, source, None)
+            return source
+        if source is not None:
+            compile_candidate, verify = verifier
+            try:
+                compile_candidate(program, "translated", _out_path(program))
+            except ParityError as e:
+                rec |= {"compile_ok": False, "error": _head(str(e), 5)}
+                feedback = compile_feedback(str(e))
+            else:
+                rec["compile_ok"] = True
+                try:  # datasets exist (checked first), so this is the candidate's (hang, crash)
+                    comparisons = verify(program, impl="translated")
+                except ParityError as e:
+                    rec["error"] = _head(str(e), 5)
+                    feedback = (
+                        "**The verifier could not finish running the Java:**\n\n```\n"
+                        + _head(str(e), ERROR_LINES)
+                        + "\n```"
+                    )
+                else:
+                    ok = sum(1 for c in comparisons if c.ok)
+                    rec |= {"datasets_ok": ok, "datasets_total": len(comparisons),
+                            "first_diff": _first_diff(comparisons)}  # fmt: skip
+                    if comparisons and ok == len(comparisons):
+                        rounds.append(rec)
+                        meta["equivalent"] = True
+                        _save_attempt(program, meta, source, None)
+                        return source
+                    feedback = diff_feedback(program, comparisons, _parse(program)["rules"])
+        rounds.append(rec)
+        if verifier is not None:
+            meta["equivalent"] = False
+        _save_attempt(program, meta, good, text if source is None else None)
+        if verifier is None or i == max_rounds:
+            break
+        last = source or good
+        shown = f"```java\n{last}```" if last else _head(text[:ANSWER_CHARS], 400)
+        slots = {"prompt": prompt, "round": str(i + 1), "source": shown, "feedback": feedback}
+        t0 = time.perf_counter()
+        text, used = call(_fill("repair", slots))
+        meta["seconds"] = round(meta["seconds"] + time.perf_counter() - t0, 1)
+        meta["model_used"] = used
+    if good is None:
+        raise ParityError(f"no valid Java in the model's answer ({rounds[-1]['answer_error']})")
+    return good
 
 
 # ---------------------------------------------------------------- entry point
+
+
+def _replay(program: str, hit: tuple[str, dict], t0: float, note: str) -> Translation:
+    source, meta = hit
+    return Translation(
+        source=_write_out(program, source),
+        cached=True,
+        seconds=time.perf_counter() - t0,
+        provider=meta.get("provider", "cache"),
+        model=meta.get("model_used") or meta.get("model", ""),
+        note=note,
+    )
+
+
+def _live_note(meta: dict, repair: bool) -> str:
+    repairs = max(len(meta["rounds"]) - 1, 0)
+    if meta["equivalent"] is True:
+        return f"live: equivalent after {report.plural(repairs, 'repair round')}"
+    if meta["equivalent"] is False:
+        return f"live: NOT equivalent after {report.plural(repairs, 'repair round')}"
+    return "live: not verified" + ("" if not repair else " (verifier not installed)")
 
 
 def translate(
@@ -637,7 +677,6 @@ def translate(
     program = program.upper()
     if provider != "cache" and provider not in PROVIDERS:
         raise ParityError(f"unknown provider {provider!r} (known: cache, {', '.join(PROVIDERS)})")
-    pkg, cls = _class_name(program)
     t0 = time.perf_counter()
 
     keyed = "claude" if provider == "cache" else provider  # replay looks up claude's entries
@@ -651,53 +690,47 @@ def translate(
 
     if use_cache or provider == "cache":
         exact = _load_entry(program, key)
-        latest = _load_entry(program, _latest_key(program))
-        latest = latest if latest and latest[1].get("equivalent") is True else None
-        hit = exact if exact and exact[1].get("equivalent") is not False else None
-        hit = hit or latest or exact
-        if hit:
-            source, meta = hit
-            return Translation(
-                source=_write_out(program, source),
-                cached=True,
-                seconds=time.perf_counter() - t0,
-                provider=meta.get("provider", "cache"),
-                model=meta.get("model_used") or meta.get("model", ""),
-            )
+        if exact and exact[1].get("equivalent") is True:
+            return _replay(program, exact, t0, "exact cache hit (verified for this prompt)")
+        latest_key = _latest_key(program)
+        latest = _load_entry(program, latest_key)
+        if latest and latest[1].get("equivalent") is True:
+            why = "prompt changed since" if latest_key != key else "no entry for this prompt"
+            return _replay(program, latest, t0, f"fallback to last verified translation ({why})")
         if provider == "cache":
-            raise ParityError(f"no cached translation for {program} in {_cache_dir(program)}")
+            raise ParityError(f"no verified cached translation for {program}")
 
+    verifier = _verifier() if repair else None
+    if verifier is not None and not paths.datasets(program):
+        raise ParityError(f"no datasets for {program}: run `parity gen {program}` before repair")
     call, model = PROVIDERS[provider]
-    text, used = call(prompt)
-    source = extract_java(text, pkg, cls)
+    d = _cache_dir(program)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{key}.prompt.md").write_text(prompt)
+    pkg, cls = _class_name(program)
     meta = {
         "program": program,
         "class": f"{pkg}.{cls}",
         "key": key,
+        "attempt": f"{key}.{datetime.now(UTC):%Y%m%dT%H%M%S%f}",
         "prompt_version": PROMPT_VERSION,
         "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
         "provider": provider,
         "model": model,
-        "model_used": used,
         "effort": CLAUDE_EFFORT if provider == "claude" else None,
         "created": _now(),
-        "seconds": round(time.perf_counter() - t0, 1),
         "equivalent": None,  # unknown until verified
+        "verified": "yes" if verifier else ("unavailable" if repair else "repair off"),
         "rounds": [],
     }
-    # a verified entry is never overwritten by a new attempt: that goes to a sibling slot and
-    # replaces the entry only once it is verified too (`_promote`)
-    known = _load_entry(program, key)
-    slot = key
-    if known and known[1].get("equivalent") is True:
-        slot = f"{key}-{datetime.now(UTC):%Y%m%dT%H%M%S%f}"
-    _save_entry(program, slot, source, meta)
-    if repair:
-        source = _repair_loop(program, slot, prompt, source, meta, call, max_rounds)
+    text, meta["model_used"] = call(prompt)
+    meta["seconds"] = round(time.perf_counter() - t0, 1)
+    source = _run_attempt(program, prompt, meta, text, call, verifier, max_rounds)
     return Translation(
         source=_write_out(program, source),
         cached=False,
         seconds=time.perf_counter() - t0,
         provider=provider,
         model=meta["model_used"],
+        note=_live_note(meta, repair),
     )

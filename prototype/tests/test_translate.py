@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 
 import pytest
 
-from parity import paths, translate
+from parity import gen, paths, report, translate
 from parity.model import Comparison, FieldDiff, FileStats, ParityError
 
 PROGRAM = "CBACT04C"
@@ -60,9 +61,9 @@ def answer(n: int = 0) -> str:
 
 
 class FakeLLM:
-    def __init__(self, answers=None):
+    def __init__(self):
         self.prompts: list[str] = []
-        self.answers = answers
+        self.answers: list[str] | None = None
 
     def __call__(self, prompt: str) -> tuple[str, str]:
         self.prompts.append(prompt)
@@ -93,7 +94,8 @@ def env(tmp_path, monkeypatch):
 
 
 def fake_verifier(monkeypatch, results, compile_errors=()):
-    """results: list (per verify call) of comparison lists; compile_errors: per compile call."""
+    """results: per verify call, a comparison list or an exception to raise (the last repeats);
+    compile_errors: per compile call, whether javac fails."""
     calls = {"compile": 0, "verify": 0}
     errors = list(compile_errors)
     paths.dataset_dir(PROGRAM, "edge").mkdir(parents=True, exist_ok=True)
@@ -117,26 +119,34 @@ def fake_verifier(monkeypatch, results, compile_errors=()):
     return calls
 
 
-def cache_files(name: str = "") -> list[str]:
-    d = translate.CACHE / PROGRAM
-    return sorted(p.name for p in d.glob(f"*{name}")) if d.exists() else []
+def cdir():
+    return translate.CACHE / PROGRAM
+
+
+def entry(prompt: str) -> dict:
+    key = translate.cache_key(prompt, "claude", "fake-model")
+    return json.loads((cdir() / f"{key}.json").read_text())
+
+
+def attempts() -> list[str]:
+    return sorted(p.name for p in cdir().glob("*.*.json")) if cdir().exists() else []
 
 
 # ---------------------------------------------------------------- context and prompt
 
 
-def test_prompt_contains_layouts_rules_api_and_contract(env):
+def test_prompt_contains_layouts_rules_api_dialect_and_harness(env):
     prompt = translate.render_prompt(PROGRAM)
     assert "{{" not in prompt
     assert "TRAN-AMT" in prompt and "S9(09)V99" in prompt and "zoned 9.2 signed" in prompt
     assert "**R7**" in prompt and "// RULE <id>" in prompt and "reads the clock" in prompt
     assert "public final class Cbact04c" in prompt and "package com.cobolparity.app;" in prompt
     assert "### public final class CobRecord" in prompt  # generated API reference
-    assert "Last-account quirk" in prompt  # §2 facts
-    assert "`ACCTOUT`" in prompt and "`TCATBALF`" in prompt  # harness from the spec
-    assert "Runtime library (B), minimum API" not in prompt  # stale §7 bullets left out
+    assert "GnuCOBOL 3.2 `-std=ibm` semantics (generic" in prompt  # dialect rules
+    assert "`ACCTOUT`" in prompt and "`TCATBALF`" in prompt and "Exit code 0" in prompt
     assert "464 |    COMPUTE WS-MONTHLY-INT" in prompt
     assert str(paths.REPO) not in prompt  # no machine-specific paths: the cache must be portable
+    assert "CONTRACTS" not in prompt and "fact " not in prompt
 
 
 def test_runtime_api_is_generated_with_full_wrapped_signatures():
@@ -161,7 +171,10 @@ def test_prompt_is_deterministic_and_keyed(env):
     assert key != translate.cache_key(a + " ", "claude", "m1")
 
 
-@pytest.mark.skipif(shutil.which("cobc") is None, reason="needs GnuCOBOL")
+needs_cobc = pytest.mark.skipif(shutil.which("cobc") is None, reason="needs GnuCOBOL")
+
+
+@needs_cobc
 def test_expanded_source_keeps_original_lines_and_drops_paths():
     spec = paths.load_spec(PROGRAM)
     src = translate.expanded_source(
@@ -173,13 +186,57 @@ def test_expanded_source_keeps_original_lines_and_drops_paths():
     assert " CVTRA05Y:" in src and "TRAN-AMT" in src  # copybook expanded, labelled
 
 
-@pytest.mark.skipif(shutil.which("cobc") is None, reason="needs GnuCOBOL")
-def test_real_prompt_from_the_real_parser(tmp_path, monkeypatch):
+HINTS = ("WS-MONTHLY-INT", "TRAN-AMT must", "333324999.91", "19.536", "last account", '1200")')
+
+
+@needs_cobc
+def test_leakage_guard_real_prompt_has_no_answers_or_hints(tmp_path, monkeypatch):
+    """The prompt may show the COBOL and the parser's findings, never the answers: no line of
+    the reference Java, no dataset record, no expected value, no program-specific hint."""
     monkeypatch.setattr(paths, "OUT", tmp_path / "out")
     prompt = translate.render_prompt(PROGRAM)
     for rule in ("R1", "R3", "R7", "R11"):
-        assert f"**{rule}**" in prompt
-    assert "ACCT-CURR-BAL" in prompt and "{{" not in prompt and str(paths.REPO) not in prompt
+        assert f"**{rule}**" in prompt  # the parser's findings are legitimate context
+
+    # the parts we write (template, harness, dialect, runtime API) carry no program hints; the
+    # COBOL listing and the parser's layouts and rules may name fields, never hint phrases
+    ctx = translate.build_context(PROGRAM)
+    template = (translate.PROMPTS / f"translate-{translate.PROMPT_VERSION}.md").read_text()
+    for part in (template, ctx["dialect"], ctx["runtime_api"]):
+        for hint in (*HINTS, "CBACT04C", "TRAN-", "ACCT-", "CardDemo", "CONTRACTS"):
+            assert hint not in part, hint
+    for hint in (*HINTS, "CardDemo", "CONTRACTS"):  # the harness names the spec's records
+        assert hint not in ctx["harness"], hint
+    for hint in HINTS[1:]:
+        assert hint not in prompt, hint
+
+    app = paths.PROTO / "java/app/src/main"
+    for f in app.rglob("*.java"):
+        for line in f.read_text().splitlines():
+            s = line.strip()
+            if len(s) >= 25 and not s.startswith(("package ", "import ", "*", "/*", "//")):
+                assert s not in prompt, f"{f.name}: {s}"
+
+    for d in gen.generate(PROGRAM, count=3, seed=1):
+        for txt in d.glob("*.txt"):
+            for line in txt.read_text(encoding="latin-1").splitlines():
+                if line.strip():
+                    assert line.rstrip() not in prompt, f"{d.name}/{txt.name}: {line}"
+        values: list[str] = []
+
+        def walk(v, out=values):
+            if isinstance(v, dict):
+                for x in v.values():
+                    walk(x)
+            elif isinstance(v, list):
+                for x in v:
+                    walk(x)
+            elif isinstance(v, str) and len(v) >= 5:
+                out.append(v)
+
+        walk(json.loads((d / "meta.json").read_text()).get("expected", {}))
+        for v in values:  # as a whole token: "-0.00" inside a generic "-0.001" is no leak
+            assert not re.search(rf"(?<![\w.-]){re.escape(v)}(?![\w.])", prompt), v
 
 
 # ---------------------------------------------------------------- code block extraction
@@ -207,65 +264,116 @@ def test_extract_rejects(text, msg):
 # ---------------------------------------------------------------- cache
 
 
-def test_miss_then_hit_replays_without_calling_the_model(env):
-    t = translate.translate(PROGRAM)
+def test_unverified_entry_is_never_replayed(env):
+    t = translate.translate(PROGRAM)  # no verifier: unverified
     assert not t.cached and t.provider == "claude" and t.model == "fake-model-used"
+    assert t.note == "live: not verified (verifier not installed)"
     assert t.source == paths.program_dir(PROGRAM) / "impl/translated/Cbact04c.java"
     assert t.source.read_text() == java(0)
-    assert len(env.prompts) == 1
-    key = translate.cache_key(env.prompts[0], "claude", "fake-model")
-    meta = json.loads((translate.CACHE / PROGRAM / f"{key}.json").read_text())
+    meta = entry(env.prompts[0])
     assert meta["provider"] == "claude" and meta["model"] == "fake-model"
-    assert meta["verified"].startswith("unavailable") and meta["equivalent"] is None
-    assert not (translate.CACHE / PROGRAM / "latest.json").exists()
+    assert meta["equivalent"] is None and meta["verified"] == "unavailable"
+    key = meta["key"]
+    assert (cdir() / f"{key}.prompt.md").read_text() == env.prompts[0]  # auditable
+    assert not (cdir() / "latest.json").exists()
 
-    t.source.unlink()
-    again = translate.translate(PROGRAM)
-    assert again.cached and again.provider == "claude" and again.source.read_text() == java(0)
-    assert len(env.prompts) == 1  # replayed
+    translate.translate(PROGRAM)
+    assert len(env.prompts) == 2  # not a hit: only verified entries replay
+    with pytest.raises(ParityError, match="no verified cached translation"):
+        translate.translate(PROGRAM, provider="cache")
 
+
+def test_verified_exact_hit_replays(env, monkeypatch):
+    fake_verifier(monkeypatch, [[cmp("edge")]])
+    translate.translate(PROGRAM)
+    t = translate.translate(PROGRAM)
+    assert t.cached and t.provider == "claude" and len(env.prompts) == 1
+    assert t.note == "exact cache hit (verified for this prompt)"
+    assert translate.translate(PROGRAM, provider="cache").cached
     translate.translate(PROGRAM, use_cache=False)
     assert len(env.prompts) == 2  # --no-cache always goes live
 
 
-def test_cache_provider_replays_or_fails(env, monkeypatch):
-    with pytest.raises(ParityError, match="no cached translation"):
-        translate.translate(PROGRAM, provider="cache")
+def test_unverified_exact_falls_back_to_verified_latest(env, monkeypatch):
+    fake_verifier(monkeypatch, [[cmp("edge")]])
+    translate.translate(PROGRAM)  # verified under prompt A
+    monkeypatch.setattr(translate, "expanded_source", lambda *a: "  1 | CHANGED")
+    monkeypatch.setattr(translate, "_verifier", lambda: None)
+    t = translate.translate(PROGRAM)  # no entry for prompt B: A's verified one replays
+    assert t.cached and len(env.prompts) == 1
+    translate.translate(PROGRAM, use_cache=False)  # an unverified entry under prompt B
+    assert len(env.prompts) == 2
+    t = translate.translate(PROGRAM)  # B's exact entry is unverified: replay A's
+    assert t.cached and len(env.prompts) == 2 and t.source.read_text() == java(0)
+    assert t.note == "fallback to last verified translation (prompt changed since)"
+    # replay needs neither the parser nor cobc
+    monkeypatch.setattr(translate, "_parse", lambda p: (_ for _ in ()).throw(ParityError("x")))
+    assert translate.translate(PROGRAM, provider="cache").cached
+
+
+def test_unverified_exact_without_latest_goes_live(env, monkeypatch):
+    fake_verifier(monkeypatch, [[cmp("edge", ok=False)]])
+    translate.translate(PROGRAM, max_rounds=0)
+    translate.translate(PROGRAM, max_rounds=0)
+    assert len(env.prompts) == 2
+
+
+def test_latest_requires_full_equivalence(env, monkeypatch):
+    fake_verifier(monkeypatch, [[cmp("edge", ok=False), cmp("seed-001")]])
+    translate.translate(PROGRAM, max_rounds=0)
+    assert not (cdir() / "latest.json").exists()
+    fake_verifier(monkeypatch, [[]])  # zero comparisons is never equivalent
+    translate.translate(PROGRAM, max_rounds=0)
+    assert not (cdir() / "latest.json").exists()
+
+
+def test_latest_needs_provider_and_model(env, monkeypatch):
+    fake_verifier(monkeypatch, [[cmp("edge")]])
+    monkeypatch.setitem(translate.PROVIDERS, "claude", (env, ""))  # no model recorded
     translate.translate(PROGRAM)
-    t = translate.translate(PROGRAM, provider="cache")
-    assert t.cached and t.provider == "claude" and len(env.prompts) == 1
+    assert not (cdir() / "latest.json").exists()
+
+
+def test_latest_pointing_at_an_unverified_entry_is_ignored(env, monkeypatch):
+    translate.translate(PROGRAM)  # unverified
+    (cdir() / "latest.json").write_text(json.dumps({"key": entry(env.prompts[0])["key"]}))
+    monkeypatch.setattr(translate, "expanded_source", lambda *a: "  1 | CHANGED")
+    with pytest.raises(ParityError, match="no verified cached translation"):
+        translate.translate(PROGRAM, provider="cache")
+
+
+def test_failed_rerun_never_replaces_the_verified_entry_and_history_is_kept(env, monkeypatch):
+    fake_verifier(monkeypatch, [[cmp("edge")]])
+    translate.translate(PROGRAM)  # verified: java(0)
+    fake_verifier(monkeypatch, [[cmp("edge", ok=False)]])
+    t = translate.translate(PROGRAM, use_cache=False, max_rounds=1)  # java(1), java(2) fail
+    assert t.note == "live: NOT equivalent after 1 repair round"
+    assert translate.translate(PROGRAM).source.read_text() == java(0)
+    meta = entry(env.prompts[0])
+    assert [h["equivalent"] for h in meta["history"]] == [True, False]
+    assert len(attempts()) == 2  # the failed attempt is kept, not overwritten
+
+    fake_verifier(monkeypatch, [[cmp("edge")]])
+    translate.translate(PROGRAM, use_cache=False)  # java(3) verified: becomes the entry
+    assert translate.translate(PROGRAM).source.read_text() == java(3)
+    assert [h["equivalent"] for h in entry(env.prompts[0])["history"]] == [True, False, True]
+    assert len(attempts()) == 3
+
+
+def test_changed_source_drops_the_stale_verdict(env):
+    stale = report.results_dir(PROGRAM) / "verify-translated.json"
+    stale.parent.mkdir(parents=True)
+    stale.write_text("[]")
+    translate.translate(PROGRAM)
+    assert not stale.exists()
+    stale.write_text("[]")
+    translate._write_out(PROGRAM, java(0))  # same source: the verdict still stands
+    assert stale.exists()
 
 
 def test_unknown_provider(env):
     with pytest.raises(ParityError, match="unknown provider"):
         translate.translate(PROGRAM, provider="gpt")
-
-
-def test_latest_only_on_full_equivalence_and_replays_after_prompt_change(env, monkeypatch):
-    fake_verifier(monkeypatch, [[cmp("edge", ok=False), cmp("seed-001")]])
-    translate.translate(PROGRAM, max_rounds=0)
-    assert "latest.json" not in cache_files()
-
-    fake_verifier(monkeypatch, [[cmp("edge"), cmp("seed-001")]])
-    translate.translate(PROGRAM, use_cache=False)
-    latest = json.loads((translate.CACHE / PROGRAM / "latest.json").read_text())
-    good = json.loads((translate.CACHE / PROGRAM / f"{latest['key']}.json").read_text())
-    assert good["equivalent"] is True and good["rounds"][-1]["datasets_ok"] == 2
-
-    # the prompt changes (new parser output): no exact entry, latest.json replays; no model call
-    monkeypatch.setattr(translate, "expanded_source", lambda *a: "  1 | CHANGED")
-    calls = len(env.prompts)
-    t = translate.translate(PROGRAM)
-    assert t.cached and len(env.prompts) == calls
-    # and replay works with no parser at all
-    monkeypatch.setattr(translate, "_parse", lambda p: (_ for _ in ()).throw(ParityError("x")))
-    assert translate.translate(PROGRAM, provider="cache").cached
-
-
-def test_zero_comparisons_is_never_equivalent(env, monkeypatch):
-    fake_verifier(monkeypatch, [[]])
-    translate.translate(PROGRAM, max_rounds=0)
-    assert "latest.json" not in cache_files()
 
 
 # ---------------------------------------------------------------- repair loop
@@ -275,13 +383,12 @@ def test_repair_stops_on_success(env, monkeypatch):
     calls = fake_verifier(monkeypatch, [[cmp("edge", ok=False)], [cmp("edge")]])
     t = translate.translate(PROGRAM, max_rounds=3)
     assert len(env.prompts) == 2 and calls == {"compile": 2, "verify": 2}
-    assert t.source.read_text() == java(1)  # the repaired source is the result
-    key = translate.cache_key(env.prompts[0], "claude", "fake-model")
-    meta = json.loads((translate.CACHE / PROGRAM / f"{key}.json").read_text())
+    assert t.source.read_text() == java(1) and t.note == "live: equivalent after 1 repair round"
+    meta = entry(env.prompts[0])
     assert [r["datasets_ok"] for r in meta["rounds"]] == [0, 1]
     assert meta["rounds"][0]["first_diff"]["field"] == "TRAN-AMT"
     assert meta["equivalent"] is True
-    assert (translate.CACHE / PROGRAM / f"{key}.java").read_text() == java(1)
+    assert (cdir() / f"{meta['key']}.java").read_text() == java(1)
 
 
 def test_repair_feeds_compile_errors_back(env, monkeypatch):
@@ -301,75 +408,73 @@ def test_repair_feeds_field_diffs_back(env, monkeypatch):
     bad = [cmp("edge", ok=False), cmp("seed-001"), cmp("abend-x", rc_cobol=16, rc_java=1)]
     fake_verifier(monkeypatch, [bad, [cmp("edge")]])
     translate.translate(PROGRAM)
-    fb = env.prompts[1]
+    fb = env.prompts[1].split("## Repair round")[1]
     assert "1 of 3 datasets match" in fb
     assert "field TRAN-AMT (offset 132, length 11)" in fb
     assert "COBOL `0000000195s` vs Java `0000000196s`" in fb and "(rules R11)" in fb
     assert "exit code: COBOL 16, Java 1" in fb and "Cbact04c.java:9" in fb
-    assert "seed-001" not in fb.split("## Repair round")[1]  # matching datasets not described
+    assert "seed-001" not in fb  # matching datasets not described
+    assert "tags" not in fb  # dataset tags name the test cases: not sent
 
 
 def test_repair_respects_max_rounds(env, monkeypatch):
     calls = fake_verifier(monkeypatch, [[cmp("edge", ok=False)]])
     translate.translate(PROGRAM, max_rounds=2)
     assert len(env.prompts) == 3 and calls["verify"] == 3  # first try + 2 repairs
-    key = translate.cache_key(env.prompts[0], "claude", "fake-model")
-    meta = json.loads((translate.CACHE / PROGRAM / f"{key}.json").read_text())
+    meta = entry(env.prompts[0])
     assert len(meta["rounds"]) == 3 and meta["equivalent"] is False
-    assert "latest.json" not in cache_files()
+    assert not (cdir() / "latest.json").exists()
     assert "Repair round 2" in env.prompts[2]
 
 
-def test_failed_live_rerun_never_replaces_the_verified_entry(env, monkeypatch):
+def test_verifier_failure_is_fed_back_truncated(env, monkeypatch):
+    long = "java translated timed out after 60s on edge\n" + "\n".join(f"l{i}" for i in range(99))
+    fake_verifier(monkeypatch, [ParityError(long), [cmp("edge")]])
+    translate.translate(PROGRAM)
+    fb = env.prompts[1].split("## Repair round")[1]
+    assert "timed out after 60s" in fb and "l18" in fb and "l50" not in fb
+
+
+def test_malformed_first_answer_is_kept_and_repaired(env, monkeypatch):
+    env.answers = ["Sorry, here is an outline only.", answer(1)]
     fake_verifier(monkeypatch, [[cmp("edge")]])
-    translate.translate(PROGRAM)  # verified: java(0)
-    fake_verifier(monkeypatch, [[cmp("edge", ok=False)]])
-    translate.translate(PROGRAM, use_cache=False, max_rounds=1)  # java(1), java(2): both fail
     t = translate.translate(PROGRAM)
-    assert t.cached and t.source.read_text() == java(0)
-    assert len(cache_files(".java")) == 2  # the verified entry plus the failed attempt
-
-    fake_verifier(monkeypatch, [[cmp("edge")]])
-    translate.translate(PROGRAM, use_cache=False)  # java(3) verified: promoted over java(0)
-    assert translate.translate(PROGRAM).source.read_text() == java(3)
-    assert len(cache_files(".java")) == 2
-
-
-def test_latest_pointing_at_an_unverified_entry_is_ignored(env, monkeypatch):
-    translate.translate(PROGRAM)  # unverified (no verifier)
-    key = cache_files(".java")[0].removesuffix(".java")
-    (translate.CACHE / PROGRAM / "latest.json").write_text(json.dumps({"key": key}))
-    monkeypatch.setattr(translate, "expanded_source", lambda *a: "  1 | CHANGED")
-    with pytest.raises(ParityError, match="no cached translation"):
-        translate.translate(PROGRAM, provider="cache")
+    assert t.source.read_text() == java(1)
+    fb = env.prompts[1].split("## Repair round")[1]
+    assert "Your answer was rejected:** model answer has no fenced code block" in fb
+    assert "Sorry, here is an outline only." in fb  # the previous answer, shown back
+    answers = list(cdir().glob("*.answer.md"))
+    assert [a.read_text() for a in answers] == ["Sorry, here is an outline only."]
+    assert "answer_error" in entry(env.prompts[0])["rounds"][0]
 
 
-def test_verifier_failure_and_malformed_answer_are_fed_back(env, monkeypatch):
+def test_malformed_answer_without_repair_is_saved_then_raises(env):
+    env.answers = ["no code"]
+    with pytest.raises(ParityError, match="no valid Java"):
+        translate.translate(PROGRAM)
+    assert len(list(cdir().glob("*.answer.md"))) == 1
+
+
+def test_malformed_repair_answer_keeps_the_last_source(env, monkeypatch):
     env.answers = [answer(0), "I could not do it.", answer(2)]
-    hang = ParityError("java translated timed out after 60s on edge")
-    fake_verifier(monkeypatch, [hang, [cmp("edge", ok=False)], [cmp("edge")]])
+    fake_verifier(monkeypatch, [[cmp("edge", ok=False)], [cmp("edge")]])
     t = translate.translate(PROGRAM)
-    assert "timed out after 60s" in env.prompts[1]
-    assert "Your last answer was rejected (model answer has no fenced code block)" in env.prompts[2]
-    assert java(0) in env.prompts[2]  # the malformed answer kept the previous source
+    assert java(0) in env.prompts[2] and "rejected" in env.prompts[2]
     assert t.source.read_text() == java(2)
-    key = translate.cache_key(env.prompts[0], "claude", "fake-model")
-    rounds = json.loads((translate.CACHE / PROGRAM / f"{key}.json").read_text())["rounds"]
-    assert [r["round"] for r in rounds] == [0, 1, 2] and "answer_error" in rounds[1]
 
 
-def test_repair_needs_datasets(env, monkeypatch):
+def test_repair_needs_datasets_before_any_model_call(env, monkeypatch):
     fake_verifier(monkeypatch, [[cmp("edge")]])
     shutil.rmtree(paths.program_dir(PROGRAM) / "datasets")
     with pytest.raises(ParityError, match="parity gen"):
         translate.translate(PROGRAM)
-    assert len(cache_files(".java")) == 1  # the paid generation is kept
+    assert env.prompts == []
 
 
 def test_repair_disabled(env, monkeypatch):
     calls = fake_verifier(monkeypatch, [[cmp("edge", ok=False)]])
-    translate.translate(PROGRAM, repair=False)
-    assert len(env.prompts) == 1 and calls["compile"] == 0
+    t = translate.translate(PROGRAM, repair=False)
+    assert len(env.prompts) == 1 and calls["compile"] == 0 and t.note == "live: not verified"
 
 
 # ---------------------------------------------------------------- the claude provider
@@ -392,7 +497,7 @@ def test_claude_call_parses_json_and_records_the_model(monkeypatch):
     assert seen["input"] == "PROMPT" and seen["timeout"] == translate.CLAUDE_TIMEOUT
     cmd = seen["cmd"]
     assert cmd[:2] == ["claude", "-p"] and cmd[cmd.index("--model") + 1] == translate.CLAUDE_MODEL
-    assert cmd[cmd.index("--tools") + 1] == ""
+    assert cmd[cmd.index("--tools") + 1] == "" and "--safe-mode" in cmd
 
 
 @pytest.mark.parametrize(
@@ -423,4 +528,4 @@ def test_timeout_during_translate_is_a_parity_error(env, monkeypatch):
     monkeypatch.setitem(translate.PROVIDERS, "claude", (slow, "fake-model"))
     with pytest.raises(ParityError, match="timed out"):
         translate.translate(PROGRAM)
-    assert cache_files(".java") == []
+    assert list(cdir().glob("*.java")) == []
