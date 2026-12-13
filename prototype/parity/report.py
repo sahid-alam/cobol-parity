@@ -457,7 +457,8 @@ def _summary(program, rules, metas, verify, faults) -> dict:
     differ = [
         i
         for i, cs in verify.items()
-        if not i.startswith("fault-") and not all(comparison_ok(c) for c in cs)
+        # only our own Java decides the verdict; fault-* and external builds (c2j) are evidence
+        if i in ("translated", "reference") and not all(comparison_ok(c) for c in cs)
     ]
     missed = [r["fault"].get("id", "?") for r in faults if not r["caught"]]
     notes = [f"{i} Java differs from COBOL" for i in differ]
