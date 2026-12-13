@@ -401,7 +401,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--provider", default="claude")
     s.add_argument("--no-cache", action="store_true", help="always translate live")
     s = cmd("verify", "run COBOL and Java on every dataset and compare every byte")
-    s.add_argument("--impl", default="reference", help="reference | translated | fault-<id>")
+    s.add_argument("--impl", default="reference", help="reference | translated | c2j | fault-<id>")
     s.add_argument("--dataset", nargs="+", action="extend", metavar="NAME", help="only these")
     cmd("faults", "plant typical AI mistakes and prove each one is caught")
     cmd("report", "build the evidence report (markdown + JSON)")
