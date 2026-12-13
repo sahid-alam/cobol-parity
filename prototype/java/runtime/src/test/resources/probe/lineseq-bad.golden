@@ -1,0 +1,10 @@
+bad-long.txt LS 06 [TOOLONGLIN]
+bad-long.txt LS 00 [E12345    ]
+bad-long.txt LS 10
+bad-exact-no-newline.txt LS 06 [exact10chr]
+bad-exact-no-newline.txt LS 00 [r         ]
+bad-exact-no-newline.txt LS 10
+bad-cr.txt LS 09 [ab       ]
+bad-cr.txt LS 10
+bad-ctrl.txt LS 09 [ab       ]
+bad-ctrl.txt LS 10
