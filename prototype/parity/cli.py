@@ -212,7 +212,8 @@ def do_verify(
         cobol_build(program)
         java_build()
         if impl == "translated":
-            source = source or api("translate", "translate")(program).source
+            # replay only: verify never makes a silent live AI call
+            source = source or api("translate", "translate")(program, provider="cache").source
             api("javarun", "compile_candidate")(program, impl, Path(source))
         elif impl.startswith("fault-"):
             api("faults", "apply")(program, impl.removeprefix("fault-"))
