@@ -20,6 +20,8 @@ TS = re.compile(rb"\d{4}-\d\d-\d\d-\d\d\.\d\d\.\d\d\.\d\d0000")
 
 @pytest.fixture(scope="module")
 def env(tmp_path_factory):
+    if not paths.resolve(paths.load_spec(P)["copybooks"]).is_dir():
+        pytest.skip("CardDemo submodule missing: git submodule update --init")
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(paths, "OUT", tmp_path_factory.mktemp("out"))
         gen.generate(P, count=3, seed=1)
