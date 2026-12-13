@@ -22,7 +22,7 @@ def norm(line: str) -> list[str]:
 
 gnu = [norm(x) for x in GOLDEN.read_text().splitlines() if x.strip()]
 zos = [norm(x) for x in Path(sys.argv[1]).read_text().splitlines() if x[:4].isdigit()]
-diff = [(g, z) for g, z in zip(gnu, zos) if g != z]
+diff = [(g, z) for g, z in zip(gnu, zos, strict=False) if g != z]
 print(f"cases: GnuCOBOL {len(gnu)}, IBM z/OS {len(zos)}; identical {len(gnu) - len(diff)}")
 for g, z in diff[:15]:
     print("GnuCOBOL:", " ".join(g))
