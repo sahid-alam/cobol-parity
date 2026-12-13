@@ -14,6 +14,10 @@
 
 *CodeRed'26 · Unisys Problem Statement 01: AI-Driven Legacy Application Modernization · Team Trailblazers*
 
+<img src="docs/images/hero.gif" alt="parity: the AI's Java matches COBOL on 24/24 datasets, then a planted one-cent bug is caught" width="760">
+
+<sub>A real run: the AI's Java matches COBOL on all 24 datasets, then a planted one-cent rounding bug is caught.</sub>
+
 </div>
 
 ---
