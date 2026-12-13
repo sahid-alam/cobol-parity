@@ -49,8 +49,8 @@ Phase 1  (parallel)  A: COBOL harness + test data generator
                      B: Java runtime library + JUnit
                      C: Parser (cobc -E + extractor -> JSON)
                      D: Terminal UI shell + report rendering
-Phase 2  (parallel)  E: Reference translation Cbact04c.java + comparator / verify   (needs A, B, C)
-                     F: AI translate command (Claude CLI + cache) + planted-fault suite (needs B, C)
+Phase 2  (parallel)  E: Reference translation Cbact04c.java + Java runner + comparator / verify + planted faults
+                     F: AI translate command (Claude CLI + cache) + bounded repair loop driven by verify diffs
 Phase 3              Integration: parity demo end to end, CI green, README
 Phase 4              Demo polish, backup video, screenshots, slide content (8 slides)
 ```
