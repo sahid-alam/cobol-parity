@@ -58,3 +58,30 @@ class Comparison:
                 s.records_cobol == s.records_java == s.records_equal for s in self.files.values()
             )
         )
+
+
+@dataclass
+class Fault:
+    """A typical AI translation mistake, planted into the reference Java to prove it is caught."""
+
+    id: str  # "F1"
+    title: str  # "ROUNDED added to the interest COMPUTE"
+    category: str  # "rounding", "floating-point", "quirk-fixed", ...
+    description: str = ""
+
+
+@dataclass
+class FaultResult:
+    fault: Fault
+    caught: bool
+    first_diff: FieldDiff | None = None
+    detail: str = ""  # e.g. "stdout differs" or "record count 5 vs 4" when there is no field diff
+
+
+@dataclass
+class Translation:
+    source: Path  # generated Java source
+    cached: bool
+    seconds: float
+    provider: str  # "claude", "cache"
+    model: str = ""

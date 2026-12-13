@@ -61,9 +61,13 @@ Data integrity:
 RunResult(program, dataset, side, rc, seconds, run_dir: Path, outputs: dict[str, Path], stdout: Path)
 FieldDiff(file, record, field, offset, length, cobol: str, java: str)
 Comparison(program, dataset, impl, files: dict[str, FileStats], stdout_equal: bool, diffs: list[FieldDiff])
+    FieldDiff.file is the spec file name ("transact", "acctdata"); "stdout" for console lines
     FileStats(records_cobol, records_java, records_equal)
     .ok -> bool
-zoned.encode(value: Decimal, int_digits, scale, signed) -> str   # facts 1, 3, 4
+Fault(id, title, category, description)
+FaultResult(fault: Fault, caught: bool, first_diff: FieldDiff | None, detail: str)
+Translation(source: Path, cached: bool, seconds: float, provider: str, model: str)
+zoned.encode(value: Decimal, int_digits, scale, signed, *, move=False) -> str   # facts 1, 3, 4
 zoned.decode(text: str, scale, signed) -> Decimal
 ```
 
@@ -79,8 +83,8 @@ zoned.decode(text: str, scale, signed) -> Decimal
 | `parity/report.py` | D | `save_results(program, name, items) -> Path`; `build_report(program) -> Path`; rich rendering helpers used by cli |
 | `parity/javarun.py` | E | `build() -> Path` (mvn package, returns runtime jar); `compile_candidate(program, impl, source: Path) -> Path`; `run(program, dataset, impl="reference") -> RunResult` |
 | `parity/compare.py` | E | `compare(program, cobol: RunResult, java: RunResult) -> Comparison`; `verify(program, impl="reference", datasets=None) -> list[Comparison]` |
-| `parity/translate.py` | F | `translate(program, provider="claude", use_cache=True) -> Path` (Java source); cache in `cache/<PROGRAM>/` (committed) |
-| `parity/faults.py` | F | `FAULTS: list[Fault(id, title, category, patch)]`; `run_faults(program) -> list[FaultResult(fault, caught, first_diff)]` |
+| `parity/translate.py` | F | `translate(program, provider="claude", use_cache=True) -> Translation`; cache in `cache/<PROGRAM>/` (committed) |
+| `parity/faults.py` | F | `FAULTS: list[Fault]`; `apply(program, fault_id) -> Path` (writes the patched source and compiles it to `impl/fault-<id>/classes`, so `verify --impl fault-<id>` works); `run_faults(program) -> list[FaultResult]` |
 
 Modules talk only through these functions and the §4 files. No module prints except `cli.py` and `report.py`. The others return data or raise `ParityError` from `parity/model.py`.
 
