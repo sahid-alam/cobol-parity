@@ -1,0 +1,23 @@
+{
+  "program": "CBACT04C",
+  "class": "com.cobolparity.app.Cbact04c",
+  "key": "06a957bd5cdaecf8d093b44a1476bd7598319897771491541a3257840c46d69b",
+  "prompt_version": "v1",
+  "prompt_sha256": "45654bea4a74d76c5e0a41a7442fa1ddbaef0fee563ab18888d8974c35d05e32",
+  "provider": "claude",
+  "model": "claude-opus-5-5",
+  "model_used": "claude-opus-5-5",
+  "effort": "high",
+  "created": "2026-12-13T13:34:56+00:00",
+  "seconds": 203.0,
+  "equivalent": true,
+  "rounds": [
+    {
+      "round": 0,
+      "compile_ok": true,
+      "datasets_ok": 24,
+      "datasets_total": 24,
+      "first_diff": null
+    }
+  ]
+}
