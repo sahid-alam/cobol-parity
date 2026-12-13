@@ -184,11 +184,12 @@ def test_edge_business_results(env):
     # exact cents (a double gives 6.3299.. / 1.6899..) and a negative rate
     assert by_acct[7] == [Decimal("6.33"), Decimal("-0.41"), Decimal("1.69")]
     assert by_acct[8] == [-ovf] * 4  # negative monthly-int overflow
-    assert by_acct[9] == [Decimal("-18.99")]
+    assert by_acct[9] == [Decimal("-18.99"), Decimal("-0.00")]
+    assert by_acct[9][1].is_signed()  # -1000000000.00 overflows to 00000000000p (fact 14)
     assert by_acct[11] == [Decimal("1.58")]  # last account: interest is still written
     assert 6 not in by_acct and 10 not in by_acct  # no activity / every rate 0.00
     assert txs[10][132:143] == b"00000000000"  # truncated -0.00 is stored without a sign
-    assert [t[:16] for t in txs] == [f"2022071800{i:06d}".encode() for i in range(1, 21)]
+    assert [t[:16] for t in txs] == [f"2022071800{i:06d}".encode() for i in range(1, 22)]
 
     final = {r_[:11]: r_ for r_ in records(r.outputs["acctdata"], 300)}
     before = {line[:11]: line for line in input_lines("edge", "acctdata")}

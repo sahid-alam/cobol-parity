@@ -143,11 +143,13 @@ EDGE_DISC = [
     ("DEFAULT", "01", 4, "20.00"),
     ("DEFAULT", "02", 1, "12.00"),
     ("DEFAULT", "02", 2, "7.00"),
+    ("DEFAULT", "02", 3, "8.00"),
     ("GRPA", "01", 1, "18.99"),
     ("GRPA", "01", 2, "0.00"),
     ("GRPA", "01", 4, "-5.00"),  # DIS-INT-RATE is signed
     ("GRPA", "02", 1, "15.00"),  # GRPA has no 01/0003 row: per-key DEFAULT fallback
     ("GRPA", "02", 2, "0.00"),
+    ("GRPA", "02", 3, "3000.00"),  # with -400000000.00 -> monthly interest overflows to -0.00
     ("GRPMAX", "01", 1, "9999.99"),
     ("GRPMAX", "01", 2, "9999.99"),
     ("GRPMAX", "01", 3, "9999.99"),
@@ -190,6 +192,7 @@ EDGE_TCAT = [
     (8, "01", 3, "-" + MAX_BAL),
     (8, "02", 1, "-" + MAX_BAL),
     (9, "01", 1, "-1200.00"),
+    (9, "02", 3, "-400000000.00"),
     (10, "01", 2, "500.00"),
     (10, "02", 2, "250.00"),
     (11, "01", 1, "100.05"),
@@ -215,6 +218,7 @@ EDGE_TX = [
     (8, "-" + OVF),
     (8, "-" + OVF),
     (9, "-18.99"),
+    (9, "-0.00"),  # TRAN-AMT stored 00000000000p (MOVE keeps the sign, fact 14)
     (11, "1.58"),
 ]
 EDGE_FINAL = {
@@ -245,7 +249,7 @@ EDGE_CASES = [
     ("zero-rate-only", [10], "every row has rate 0.00: no transaction, account still updated"),
     ("default-fallback", [1], "GRPA has no 01/0003: DEFAULT 30.00 used, 40.00 -> 1.00"),
     ("default-fallback", [2], "GRPX not in DISCGRP: DEFAULT 24.00 and 12.00 used"),
-    ("multi-category", [1, 2, 3, 5, 7, 8, 10], "several category rows per account, one total"),
+    ("multi-category", [1, 2, 3, 5, 7, 8, 9, 10], "several category rows per account, one total"),
     ("overflow-monthly-int", [3], f"8333324999.9166.. into S9(9)V99 -> {OVF}"),
     ("overflow-monthly-int", [8], f"-8333324999.9166.. into S9(9)V99 -> -{OVF}"),
     ("overflow-total-int", [3], "4 x 333324999.91 = 1333299999.64 -> 333299999.64"),
@@ -257,6 +261,12 @@ EDGE_CASES = [
         [8],
         "-9666700000.36 + -333299999.64 = -10000000000.00 -> -0.00"
         " (stored 00000000000p: the sign survives)",
+    ),
+    (
+        "negative-zero-move",
+        [9],
+        "-400000000.00 x 3000.00 / 1200 = -1000000000.00 -> WS-MONTHLY-INT -0.00 (00000000000p);"
+        " MOVE to TRAN-AMT keeps the sign, decode-then-encode would drop it",
     ),
     ("trunc-to-zero", [5], "-0.01 x 18.99 / 1200 = -0.000158 -> 0.00, transaction still written"),
     ("cycle-reset", [1, 2, 3, 4, 5, 7, 8, 9, 10], "updated accounts get cycle credit/debit 0.00"),
