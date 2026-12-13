@@ -46,16 +46,17 @@ PARSE = {  # a small §8-shaped parse.json
     "assumptions": ["line 614: reads the clock"],
 }  # fmt: skip
 
-JAVA = """package com.cobolparity.app;
 
-public final class Cbact04c {
-  public static void main(String[] args) {} // round %d
-}
-"""
+def java(n: int) -> str:
+    """A valid candidate, tagged with the model call that produced it."""
+    return (
+        "package com.cobolparity.app;\n\npublic final class Cbact04c {\n"
+        f"  public static void main(String[] args) {{}} // round {n}\n}}\n"
+    )
 
 
 def answer(n: int = 0) -> str:
-    return f"```java\n{JAVA % n}```\n"
+    return f"```java\n{java(n)}```\n"
 
 
 class FakeLLM:
@@ -72,9 +73,7 @@ class FakeLLM:
 def cmp(dataset: str, ok: bool = True, **kw) -> Comparison:
     files = {"transact": FileStats(2, 2, 2 if ok else 1)}
     diffs = (
-        []
-        if ok
-        else [FieldDiff("transact", 1, "TRAN-AMT", 132, 11, "0000000195s", "0000000196s")]
+        [] if ok else [FieldDiff("transact", 1, "TRAN-AMT", 132, 11, "0000000195s", "0000000196s")]
     )
     return Comparison(PROGRAM, dataset, "translated", files=files, diffs=diffs, **kw)
 
@@ -165,8 +164,18 @@ def test_expanded_source_keeps_original_lines_and_drops_paths():
         paths.resolve(spec["source"]), paths.resolve(spec["copybooks"]), spec["cobc_flags"]
     )
     assert "#line" not in src and "#area" not in src and str(paths.REPO) not in src
-    assert "        194 |                IF TRANCAT-ACCT-ID NOT= WS-LAST-ACCT-NUM" in src
+    line = next(ln for ln in src.splitlines() if ln.lstrip().startswith("194 |"))
+    assert line.endswith("|              IF TRANCAT-ACCT-ID NOT= WS-LAST-ACCT-NUM")  # indented
     assert " CVTRA05Y:" in src and "TRAN-AMT" in src  # copybook expanded, labelled
+
+
+@pytest.mark.skipif(shutil.which("cobc") is None, reason="needs GnuCOBOL")
+def test_real_prompt_from_the_real_parser(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "OUT", tmp_path / "out")
+    prompt = translate.render_prompt(PROGRAM)
+    for rule in ("R1", "R3", "R7", "R11"):
+        assert f"**{rule}**" in prompt
+    assert "ACCT-CURR-BAL" in prompt and "{{" not in prompt and str(paths.REPO) not in prompt
 
 
 # ---------------------------------------------------------------- code block extraction
@@ -174,7 +183,7 @@ def test_expanded_source_keeps_original_lines_and_drops_paths():
 
 def test_extract_single_block():
     code = translate.extract_java("Sure!\n" + answer(), "com.cobolparity.app", "Cbact04c")
-    assert code == JAVA % 0
+    assert code == java(0)
 
 
 @pytest.mark.parametrize(
@@ -198,7 +207,7 @@ def test_miss_then_hit_replays_without_calling_the_model(env):
     t = translate.translate(PROGRAM)
     assert not t.cached and t.provider == "claude" and t.model == "fake-model-used"
     assert t.source == paths.program_dir(PROGRAM) / "impl/translated/Cbact04c.java"
-    assert t.source.read_text() == JAVA % 0
+    assert t.source.read_text() == java(0)
     assert len(env.prompts) == 1
     key = translate.cache_key(env.prompts[0], "claude", "fake-model")
     meta = json.loads((translate.CACHE / PROGRAM / f"{key}.json").read_text())
@@ -208,7 +217,7 @@ def test_miss_then_hit_replays_without_calling_the_model(env):
 
     t.source.unlink()
     again = translate.translate(PROGRAM)
-    assert again.cached and again.provider == "claude" and again.source.read_text() == JAVA % 0
+    assert again.cached and again.provider == "claude" and again.source.read_text() == java(0)
     assert len(env.prompts) == 1  # replayed
 
     translate.translate(PROGRAM, use_cache=False)
@@ -262,13 +271,13 @@ def test_repair_stops_on_success(env, monkeypatch):
     calls = fake_verifier(monkeypatch, [[cmp("edge", ok=False)], [cmp("edge")]])
     t = translate.translate(PROGRAM, max_rounds=3)
     assert len(env.prompts) == 2 and calls == {"compile": 2, "verify": 2}
-    assert t.source.read_text() == JAVA % 1  # the repaired source is the result
+    assert t.source.read_text() == java(1)  # the repaired source is the result
     key = translate.cache_key(env.prompts[0], "claude", "fake-model")
     meta = json.loads((translate.CACHE / PROGRAM / f"{key}.json").read_text())
     assert [r["datasets_ok"] for r in meta["rounds"]] == [0, 1]
     assert meta["rounds"][0]["first_diff"]["field"] == "TRAN-AMT"
     assert meta["equivalent"] is True
-    assert (translate.CACHE / PROGRAM / f"{key}.java").read_text() == JAVA % 1
+    assert (translate.CACHE / PROGRAM / f"{key}.java").read_text() == java(1)
 
 
 def test_repair_feeds_compile_errors_back(env, monkeypatch):
@@ -278,13 +287,13 @@ def test_repair_feeds_compile_errors_back(env, monkeypatch):
     second = env.prompts[1]
     assert second.startswith(env.prompts[0])  # stateless: the full task again
     assert "does not compile" in second and "cannot find symbol Recrod" in second
-    assert JAVA % 0 in second  # the previous attempt
+    assert java(0) in second  # the previous attempt
 
 
 def test_repair_feeds_field_diffs_back(env, monkeypatch):
     run = paths.run_dir(PROGRAM, "abend-x", "java:translated")
     run.mkdir(parents=True)
-    (run / "stderr.txt").write_text("Exception in thread main\n  at Cbact04c.p1300(Cbact04c.java:9)\n")
+    (run / "stderr.txt").write_text("Exception in main\n  at Cbact04c.p1300(Cbact04c.java:9)\n")
     bad = [cmp("edge", ok=False), cmp("seed-001"), cmp("abend-x", rc_cobol=16, rc_java=1)]
     fake_verifier(monkeypatch, [bad, [cmp("edge")]])
     translate.translate(PROGRAM)

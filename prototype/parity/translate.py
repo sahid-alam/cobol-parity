@@ -291,8 +291,9 @@ def _records(data: dict) -> str:
                 kind += f" {f.get('int_digits', 0)}.{f.get('scale', 0)}"
                 kind += " signed" if f.get("signed") else ""
             out.append(
-                f"  {f.get('offset', 0):>4} {f.get('length', 0):>4}  {f.get('level', '')!s:>2} "
-                f"{f.get('name', ''):<24} {f.get('pic') or '-':<11} {f.get('usage', ''):<8} "
+                f"  {f.get('offset', '?')!s:>4} {f.get('length', '?')!s:>4}  "
+                f"{f.get('level', '')!s:>2} {f.get('name', ''):<24} "
+                f"{f.get('pic') or '-':<11} {f.get('usage', ''):<8} "
                 f"{kind}  {' '.join(extra)}".rstrip()
             )
     return "\n".join(out) or "(none)"
