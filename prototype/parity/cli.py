@@ -204,7 +204,7 @@ def do_verify(
         if unknown:
             raise ParityError(f"unknown dataset(s): {', '.join(unknown)}")
         names = [n for n in names if n in only]
-    cobol_build, cobol_run = api("cobol", "build"), api("cobol", "run")
+    cobol_build, cobol_run = api("cobol", "build"), api("compare", "run_cobol")
     java_build, java_run = api("javarun", "build"), api("javarun", "run")
     compare = api("compare", "compare")
 

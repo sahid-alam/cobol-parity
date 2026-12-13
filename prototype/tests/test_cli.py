@@ -80,6 +80,10 @@ class World:
         self.install()
 
     def module(self, name: str, **funcs) -> None:
+        if name == "compare":  # the CLI runs COBOL through compare.run_cobol (dataset guard)
+            funcs.setdefault(
+                "run_cobol", lambda program, ds: sys.modules["parity.cobol"].run(program, ds)
+            )
         self.mp.setitem(sys.modules, f"parity.{name}", types.SimpleNamespace(**funcs))
 
     def make_datasets(self, names: dict[str, list[str]]) -> list[Path]:
