@@ -23,6 +23,10 @@ from parity.model import ParityError, RunResult
 JAVA = paths.PROTO / "java"
 RUNTIME_JAR = JAVA / "runtime" / "target" / "cobol-runtime-0.1.0.jar"
 APP_JAR = JAVA / "app" / "target" / "cobol-app-0.1.0.jar"
+# impl "c2j": the whole-repo converter's build (one jar, its own runtime), checked as a black box.
+C2J_DEFAULT = paths.REPO / "examples" / "carddemo-java" / "target" / "app.jar"
+C2J_JAR = Path(os.environ.get("PARITY_C2J_JAR", C2J_DEFAULT))
+C2J_PACKAGE = "com.modernized.carddemo.programs"
 STAMP = JAVA / "app" / "target" / ".parity-build-hash"
 BUILD_TIMEOUT = 600  # mvn package, first run downloads plugins
 COMPILE_TIMEOUT = 120
@@ -79,7 +83,9 @@ def classes_dir(program: str, impl: str) -> Path:
     return paths.program_dir(program) / "impl" / impl / "classes"
 
 
-def _main_class(program: str) -> str:
+def _main_class(program: str, impl: str = "reference") -> str:
+    if impl == "c2j":  # c2j names each class after its program: CBACT04C -> Cbact04c
+        return f"{C2J_PACKAGE}.{program.capitalize()}"
     return paths.load_spec(program)["java_main"]
 
 
@@ -114,9 +120,26 @@ def compile_candidate(program: str, impl: str, source: Path) -> Path:
     return out
 
 
+def _unframe(data: bytes, length: int, out_dir: Path, name: str) -> bytes:
+    """c2j ends every fixed-length record with a newline; COBOL writes none. Strip them only when
+    every record is exactly `length` bytes plus a newline, and record that we did, so the field
+    diffs show content, not a one-byte shift. Any other layout is compared as written."""
+    n, step = len(data), length + 1
+    if n and n % step == 0 and all(data[i - 1] == 0x0A for i in range(step, n + 1, step)):
+        note = f"{name}: {n // step} newline record terminators removed before comparing\n"
+        with open(out_dir / "framing.txt", "a") as fh:
+            fh.write(note)
+        return b"".join(data[i : i + length] for i in range(0, n, step))
+    return data
+
+
 def _classpath(program: str, impl: str) -> str:
     if impl == "reference":
         return os.pathsep.join([str(RUNTIME_JAR), str(APP_JAR)])
+    if impl == "c2j":
+        if not C2J_JAR.is_file():
+            raise ParityError(f"no c2j build at {C2J_JAR} (mvn package it, or set PARITY_C2J_JAR)")
+        return str(C2J_JAR)
     classes = classes_dir(program, impl)
     if not classes.is_dir():
         raise ParityError(f"no compiled Java for impl {impl!r}: {classes} (compile it first)")
@@ -159,7 +182,7 @@ def run(program: str, dataset: str, impl: str = "reference") -> RunResult:
     if not src.is_dir():
         raise ParityError(f"no dataset {dataset!r} for {program} (run gen first)")
     side = f"java:{impl}"
-    cmd = [_tool("java"), *JVM_FLAGS, "-cp", _classpath(program, impl), _main_class(program)]
+    cmd = [_tool("java"), *JVM_FLAGS, "-cp", _classpath(program, impl), _main_class(program, impl)]
     cmd.append(spec["parm_date"])
     out_dir = paths.run_dir(program, dataset, side)
     shutil.rmtree(out_dir, ignore_errors=True)
@@ -191,8 +214,14 @@ def run(program: str, dataset: str, impl: str = "reference") -> RunResult:
         for f in spec["files"]:
             if "output" in f:
                 produced, dest = tmp / f["output"], out_dir / f["output"]
+                if impl == "c2j" and f["role"] == "in-out" and not produced.is_file():
+                    # ponytail: c2j rewrites an in-out file in place, so that copy is its output
+                    produced = tmp / f"{f['name']}.txt"
                 # an output the program never opened is reported as empty, as in cobol.run
-                dest.write_bytes(produced.read_bytes() if produced.is_file() else b"")
+                data = produced.read_bytes() if produced.is_file() else b""
+                if impl == "c2j":
+                    data = _unframe(data, f["length"], out_dir, f["name"])
+                dest.write_bytes(data)
                 outputs[f["name"]] = dest
     check_unchanged(program, dataset, before, f"java {impl}")
     stdout = out_dir / "stdout.txt"
