@@ -1,6 +1,7 @@
 import json
 import re
 import shutil
+import subprocess
 from decimal import Decimal
 from pathlib import Path
 
@@ -175,23 +176,33 @@ def test_edge_business_results(env):
     by_acct = {}
     for t in txs:
         by_acct.setdefault(int(t[45:56]), []).append(amount(t))
+    ovf = Decimal("333324999.91")
     assert by_acct[1] == [Decimal("19.53"), Decimal("1.00"), Decimal("1.25")]  # rate 0: no tx
     assert by_acct[2] == [Decimal("-24.68"), Decimal("2.50")]  # negative truncates toward zero
-    assert by_acct[3] == [Decimal("333324999.91")] * 4  # monthly-int high-order overflow
+    assert by_acct[3] == [ovf] * 4  # monthly-int high-order overflow
     assert by_acct[5] == [Decimal("0.00")]  # -0.000158: written, no zero-rate tx
-    assert by_acct[7] == [Decimal("1.58")]  # last account: interest is still written
-    assert 6 not in by_acct
+    # exact cents (a double gives 6.3299.. / 1.6899..) and a negative rate
+    assert by_acct[7] == [Decimal("6.33"), Decimal("-0.41"), Decimal("1.69")]
+    assert by_acct[8] == [-ovf] * 4  # negative monthly-int overflow
+    assert by_acct[9] == [Decimal("-18.99")]
+    assert by_acct[11] == [Decimal("1.58")]  # last account: interest is still written
+    assert 6 not in by_acct and 10 not in by_acct  # no activity / every rate 0.00
     assert txs[10][132:143] == b"00000000000"  # truncated -0.00 is stored without a sign
-    assert [t[:16] for t in txs] == [f"2022071800{i:06d}".encode() for i in range(1, 13)]
+    assert [t[:16] for t in txs] == [f"2022071800{i:06d}".encode() for i in range(1, 21)]
 
     final = {r_[:11]: r_ for r_ in records(r.outputs["acctdata"], 300)}
     before = {line[:11]: line for line in input_lines("edge", "acctdata")}
-    assert final[b"00000000007"] == before[b"00000000007"]  # last account: byte-identical
+    assert final[b"00000000011"] == before[b"00000000011"]  # last account: byte-identical
     assert final[b"00000000006"] == before[b"00000000006"]  # no activity: byte-identical
-    assert zoned.decode(final[b"00000000004"][12:24].decode(), 2, True) == Decimal("8.99")
-    assert zoned.decode(final[b"00000000003"][12:24].decode(), 2, True) == Decimal("333299999.64")
-    for acct in (b"00000000001", b"00000000002", b"00000000003", b"00000000004", b"00000000005"):
-        new, old = final[acct], before[acct]
+    bal = {int(k): v[12:24] for k, v in final.items()}
+    assert bal[3] == b"033329999964"  # 333299999.64
+    assert bal[4] == b"000000000899"  # 8.99
+    assert bal[8] == b"00000000000p"  # -10000000000.00 -> negative zero, the sign survives
+    assert bal[9] == b"00000000089y"  # -8.99
+    assert bal[10] == before[b"00000000010"][12:24]  # +0.00 added
+    for acct in (1, 2, 3, 4, 5, 7, 8, 9, 10):
+        key = f"{acct:011d}".encode()
+        new, old = final[key], before[key]
         assert new[78:102] == b"0" * 24  # cycle credit and debit zeroed
         assert new[:12] + new[24:78] + new[102:] == old[:12] + old[24:78] + old[102:]
 
@@ -299,3 +310,53 @@ def test_probe_fixture_reproduces(env):
     for g, w in zip(got, want, strict=True):
         assert g[:278] + g[330:] == w[:278] + w[330:]
         assert TS.fullmatch(g[278:304])
+
+
+def test_loader_rejects_second_card_for_an_account(env):
+    """CBACT04C's alternate key has no WITH DUPLICATES: one card per account is enforced."""
+    ds = paths.dataset_dir(P, "dup-card")
+    shutil.copytree(paths.dataset_dir(P, "edge"), ds)
+    xref = input_lines("dup-card", "cardxref")
+    extra = b"9999" + xref[0][4:]  # new card number (sorts last), same account
+    (ds / "cardxref.txt").write_bytes(b"".join(x + b"\n" for x in [*xref, extra]))
+    try:
+        # GnuCOBOL 3.2 BDB reports a duplicate unique alternate key on a sequential WRITE as 21
+        with pytest.raises(ParityError, match=r"WRITE FS=2[12] 9999"):
+            cobol.run(P, "dup-card")
+    finally:
+        shutil.rmtree(ds)
+
+
+def test_unloader_fails_fast_on_a_corrupt_index(env, tmp_path, monkeypatch):
+    monkeypatch.setattr(cobol, "RUN_TIMEOUT", 20)  # a regression must not hang the suite
+    bad = tmp_path / "acctdata.idx"
+    bad.write_bytes(b"not an index" * 100)
+    with pytest.raises(ParityError, match="UL_acctdata failed"):
+        cobol._helper(env / "UL_acctdata", bad, tmp_path / "acct.out", tmp_path)
+    with pytest.raises(ParityError, match="OPEN FS="):
+        cobol._helper(env / "UL_acctdata", tmp_path / "missing", tmp_path / "acct.out", tmp_path)
+
+
+def test_run_timeout_is_a_parity_error(env, monkeypatch):
+    monkeypatch.setattr(cobol, "RUN_TIMEOUT", 0.0001)
+    with pytest.raises(ParityError, match="timed out"):
+        cobol.run(P, "edge-single")
+
+
+def test_program_killed_by_signal_is_a_parity_error(env, monkeypatch):
+    real = cobol._exec
+
+    def fake(cmd, env_, cwd):
+        if Path(cmd[0]).name == P:
+            return subprocess.CompletedProcess(cmd, -9, b"", b"")
+        return real(cmd, env_, cwd)
+
+    monkeypatch.setattr(cobol, "_exec", fake)
+    with pytest.raises(ParityError, match="signal 9"):
+        cobol.run(P, "edge-single")
+
+
+def test_runtime_environment_is_pinned(env, monkeypatch):
+    monkeypatch.setenv("DD_TCATBALF", "/nonexistent/tcatbal")  # would win over TCATBALF
+    monkeypatch.setenv("COB_FILE_PATH", "/nonexistent")
+    assert cobol.run(P, "edge-single").rc == 0

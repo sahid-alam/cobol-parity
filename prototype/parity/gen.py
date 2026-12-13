@@ -12,6 +12,7 @@ import json
 import random
 import shutil
 from decimal import Decimal
+from math import gcd
 from pathlib import Path
 
 from parity import paths, zoned
@@ -139,10 +140,14 @@ EDGE_DISC = [
     ("DEFAULT", "01", 1, "24.00"),
     ("DEFAULT", "01", 2, "99.99"),
     ("DEFAULT", "01", 3, "30.00"),
+    ("DEFAULT", "01", 4, "20.00"),
     ("DEFAULT", "02", 1, "12.00"),
+    ("DEFAULT", "02", 2, "7.00"),
     ("GRPA", "01", 1, "18.99"),
     ("GRPA", "01", 2, "0.00"),
+    ("GRPA", "01", 4, "-5.00"),  # DIS-INT-RATE is signed
     ("GRPA", "02", 1, "15.00"),  # GRPA has no 01/0003 row: per-key DEFAULT fallback
+    ("GRPA", "02", 2, "0.00"),
     ("GRPMAX", "01", 1, "9999.99"),
     ("GRPMAX", "01", 2, "9999.99"),
     ("GRPMAX", "01", 3, "9999.99"),
@@ -156,7 +161,11 @@ EDGE_ACCOUNTS = [
     (4, "GRPA", "9999999990.00", "5.00", "-5.00"),
     (5, "GRPA", "123.45", "9.99", "-9.99"),
     (6, "GRPA", "42.00", "3.00", "-4.00"),
-    (7, "GRPA", "500.00", "11.11", "-22.22"),
+    (7, "GRPA", "10.00", "1.00", "-2.00"),
+    (8, "GRPMAX", "-9666700000.36", "2.00", "-3.00"),
+    (9, "GRPA", "-9999999990.00", "4.00", "-6.00"),
+    (10, "GRPA", "77.00", "7.00", "-7.00"),
+    (11, "GRPA", "500.00", "11.11", "-22.22"),
 ]
 MAX_BAL = "999999999.99"
 EDGE_TCAT = [
@@ -173,7 +182,17 @@ EDGE_TCAT = [
     (4, "01", 1, "1200.00"),
     (5, "01", 1, "-0.01"),
     (5, "01", 2, "500.00"),
-    (7, "01", 1, "100.05"),
+    (7, "01", 1, "400.00"),
+    (7, "01", 4, "100.00"),
+    (7, "02", 1, "135.20"),
+    (8, "01", 1, "-" + MAX_BAL),
+    (8, "01", 2, "-" + MAX_BAL),
+    (8, "01", 3, "-" + MAX_BAL),
+    (8, "02", 1, "-" + MAX_BAL),
+    (9, "01", 1, "-1200.00"),
+    (10, "01", 2, "500.00"),
+    (10, "02", 2, "250.00"),
+    (11, "01", 1, "100.05"),
 ]
 OVF = "333324999.91"  # 999999999.99 * 9999.99 / 1200 = 8333324999.9166.. -> high digit dropped
 EDGE_TX = [
@@ -188,7 +207,15 @@ EDGE_TX = [
     (3, OVF),
     (4, "18.99"),
     (5, "0.00"),
-    (7, "1.58"),
+    (7, "6.33"),
+    (7, "-0.41"),
+    (7, "1.69"),
+    (8, "-" + OVF),
+    (8, "-" + OVF),
+    (8, "-" + OVF),
+    (8, "-" + OVF),
+    (9, "-18.99"),
+    (11, "1.58"),
 ]
 EDGE_FINAL = {
     1: ("1021.78", "0.00", "0.00"),
@@ -197,23 +224,44 @@ EDGE_FINAL = {
     4: ("8.99", "0.00", "0.00"),
     5: ("123.45", "0.00", "0.00"),
     6: ("42.00", "3.00", "-4.00"),
-    7: ("500.00", "11.11", "-22.22"),
+    7: ("17.61", "0.00", "0.00"),
+    8: ("0.00", "0.00", "0.00"),  # stored 00000000000p: negative zero (fact 4), see cases
+    9: ("-8.99", "0.00", "0.00"),
+    10: ("77.00", "0.00", "0.00"),
+    11: ("500.00", "11.11", "-22.22"),
 }
 EDGE_CASES = [
     ("trunc-boundary", [1], "1234.56 x 18.99 / 1200 = 19.536912 -> 19.53 (no ROUNDED)"),
     ("trunc-boundary", [2], "-1234.29 x 24.00 / 1200 = -24.6858 -> -24.68 (toward zero)"),
-    ("negative-balance", [2], "negative category balance gives negative interest -24.68"),
-    ("zero-rate", [1, 5], "GRPA 01/0002 rate 0.00: no transaction written"),
+    (
+        "exact-cent",
+        [7],
+        "400.00 x 18.99 / 1200 = 6.33 and 135.20 x 15.00 / 1200 = 1.69"
+        " exactly; binary floating point gives 6.3299.. and 1.6899.. -> 6.32 and 1.68",
+    ),
+    ("negative-rate", [7], "100.00 x -5.00 / 1200 = -0.41666 -> -0.41"),
+    ("negative-balance", [2, 8, 9], "negative category balances give negative interest"),
+    ("zero-rate", [1, 5, 10], "rate 0.00: no transaction written"),
+    ("zero-rate-only", [10], "every row has rate 0.00: no transaction, account still updated"),
     ("default-fallback", [1], "GRPA has no 01/0003: DEFAULT 30.00 used, 40.00 -> 1.00"),
     ("default-fallback", [2], "GRPX not in DISCGRP: DEFAULT 24.00 and 12.00 used"),
-    ("multi-category", [1, 2, 3, 5], "several category rows per account, one total"),
+    ("multi-category", [1, 2, 3, 5, 7, 8, 10], "several category rows per account, one total"),
     ("overflow-monthly-int", [3], f"8333324999.9166.. into S9(9)V99 -> {OVF}"),
+    ("overflow-monthly-int", [8], f"-8333324999.9166.. into S9(9)V99 -> -{OVF}"),
     ("overflow-total-int", [3], "4 x 333324999.91 = 1333299999.64 -> 333299999.64"),
+    ("overflow-total-int", [8], "4 x -333324999.91 = -1333299999.64 -> -333299999.64"),
     ("overflow-balance", [4], "9999999990.00 + 18.99 into S9(10)V99 -> 8.99"),
+    ("overflow-balance", [9], "-9999999990.00 + -18.99 into S9(10)V99 -> -8.99"),
+    (
+        "overflow-balance",
+        [8],
+        "-9666700000.36 + -333299999.64 = -10000000000.00 -> -0.00"
+        " (stored 00000000000p: the sign survives)",
+    ),
     ("trunc-to-zero", [5], "-0.01 x 18.99 / 1200 = -0.000158 -> 0.00, transaction still written"),
-    ("cycle-reset", [1, 2, 3, 4, 5], "updated accounts get cycle credit and debit 0.00"),
+    ("cycle-reset", [1, 2, 3, 4, 5, 7, 8, 9, 10], "updated accounts get cycle credit/debit 0.00"),
     ("no-activity", [6], "account without category rows is not rewritten"),
-    ("last-account", [7], "1.58 written but the account is never updated (fact 6)"),
+    ("last-account", [11], "1.58 written but the account is never updated (fact 6)"),
 ]
 
 
@@ -302,14 +350,22 @@ def _rate(rng: random.Random) -> Decimal:
         return Decimal("0.00")
     if r < 0.17:
         return rng.choice([Decimal("9999.99"), _cents(rng, 100000, 999999)])
+    if r < 0.20:
+        return -_cents(rng, 1, 2000)  # DIS-INT-RATE is signed
     return _cents(rng, 100, 3500)
 
 
-def _cat_bal(rng: random.Random) -> Decimal:
+def _cat_bal(rng: random.Random, rate: Decimal) -> Decimal:
     r = rng.random()
-    if r < 0.25:
+    if r < 0.12:
+        # bal x rate / 1200 is a whole number of cents: exact decimal arithmetic keeps it,
+        # binary floating point often lands just below and truncates a cent too low.
+        rc = int(abs(rate) * 100)
+        step = 120000 // gcd(rc, 120000) if rc else 1
+        return Decimal(step * rng.randint(1, 50) * rng.choice((1, 1, 1, -1))).scaleb(-2)
+    if r < 0.35:
         return -_cents(rng, 1, 500000)
-    if r < 0.28:
+    if r < 0.38:
         return _cents(rng, 10**10, 10**11 - 1)  # up to 999999999.99: monthly-int overflow
     return _cents(rng, 0, 2000000)
 
@@ -336,6 +392,7 @@ def _random(seed: int) -> dict:
     ids = sorted(rng.sample(range(1, 10**11), n))
     cards = rng.sample(range(4 * 10**15, 5 * 10**15), n)
     active = [i == 0 or rng.random() >= 0.1 for i in range(n)]
+    rates = {(g, t, c): rate for g, t, c, rate in disc}
     files = {
         "discgrp": [_disc(*r) for r in disc],
         "acctdata": [],
@@ -343,10 +400,11 @@ def _random(seed: int) -> dict:
         "tcatbal": [],
     }
     for acct, card, act in zip(ids, cards, active, strict=True):
+        group = rng.choice(GROUPS * 3 + ABSENT_GROUPS)
         files["acctdata"].append(
             _acct(
                 acct,
-                rng.choice(GROUPS * 3 + ABSENT_GROUPS),
+                group,
                 _acct_bal(rng),
                 _cents(rng, 1, 500000),
                 -_cents(rng, 1, 500000),
@@ -360,7 +418,8 @@ def _random(seed: int) -> dict:
         files["cardxref"].append(_xref(str(card), rng.randint(1, 10**9 - 1), acct))
         if act:
             for t, c in sorted(rng.sample(PAIRS, rng.randint(1, 5))):
-                files["tcatbal"].append(_tcatbal(acct, t, c, _cat_bal(rng)))
+                rate = rates.get((group, t, c), rates[("DEFAULT", t, c)])
+                files["tcatbal"].append(_tcatbal(acct, t, c, _cat_bal(rng, rate)))
     return {
         "files": files,
         "seed": seed,
@@ -375,8 +434,8 @@ def generate(program: str, count: int = 20, seed: int = 1) -> list[Path]:
         raise ParityError(f"gen: no data generator for {program}")
     program = program.upper()
     parm = paths.load_spec(program)["parm_date"]
-    root = paths.program_dir(program) / "datasets"
-    shutil.rmtree(root, ignore_errors=True)
+    for stale in ("datasets", "runs"):  # runs of the old datasets would be misleading
+        shutil.rmtree(paths.program_dir(program) / stale, ignore_errors=True)
     built = {
         "edge": _edge(parm),
         "edge-single": _edge_single(parm),

@@ -20,7 +20,8 @@ from parity import paths
 from parity.model import ParityError, RunResult
 
 STAMP = ".build-hash"
-TIMEOUT = 300  # seconds per subprocess
+BUILD_TIMEOUT = 300  # seconds per cobc call
+RUN_TIMEOUT = 60  # seconds per loader/program/unloader: fail fast instead of hanging
 
 
 def _targets(spec: dict) -> dict[str, list[Path]]:
@@ -80,7 +81,12 @@ def build(program: str) -> Path:
     flags = spec.get("cobc_flags", [])
     for name, srcs in targets.items():
         cmd = ["cobc", "-x", *flags, "-I", str(copybooks), "-o", name, *map(str, srcs)]
-        proc = subprocess.run(cmd, cwd=bin_dir, capture_output=True, text=True, timeout=TIMEOUT)
+        try:
+            proc = subprocess.run(
+                cmd, cwd=bin_dir, capture_output=True, text=True, timeout=BUILD_TIMEOUT
+            )
+        except subprocess.TimeoutExpired as e:
+            raise ParityError(f"cobc timed out after {BUILD_TIMEOUT}s on {name}") from e
         if proc.returncode != 0:
             raise ParityError(
                 f"cobc failed for {name} (rc {proc.returncode}):\n{proc.stderr}{proc.stdout}"
@@ -91,11 +97,14 @@ def build(program: str) -> Path:
 
 def _exec(cmd: list[str], env: dict[str, str], cwd: Path) -> subprocess.CompletedProcess:
     # GnuCOBOL resolves ASSIGN names via DD_<name>, dd_<name>, then <name>: drop the first two.
-    full = {k: v for k, v in os.environ.items() if not k.startswith(("DD_", "dd_"))} | env
+    # Inherited COB_* runtime settings and the locale could change behaviour: drop/pin them.
+    drop = ("DD_", "dd_", "COB_", "LC_", "LANG")
+    full = {k: v for k, v in os.environ.items() if not k.startswith(drop)}
+    full |= {"LC_ALL": "C"} | env
     try:
-        return subprocess.run(cmd, env=full, cwd=cwd, capture_output=True, timeout=TIMEOUT)
+        return subprocess.run(cmd, env=full, cwd=cwd, capture_output=True, timeout=RUN_TIMEOUT)
     except subprocess.TimeoutExpired as e:
-        raise ParityError(f"{Path(cmd[0]).name} timed out after {TIMEOUT}s") from e
+        raise ParityError(f"{Path(cmd[0]).name} timed out after {RUN_TIMEOUT}s") from e
 
 
 def _helper(exe: Path, infile: Path, outfile: Path, tmp: Path) -> None:
@@ -136,6 +145,9 @@ def run(program: str, dataset: str) -> RunResult:
         start = time.perf_counter()
         proc = _exec([str(bin_dir / spec["program"]), spec["parm_date"]], env, tmp)
         seconds = time.perf_counter() - start
+        if proc.returncode < 0:
+            err = proc.stderr.decode(errors="replace")
+            raise ParityError(f"{spec['program']} killed by signal {-proc.returncode}:\n{err}")
         for f, idx in unload:
             _helper(bin_dir / Path(f["unloader"]).stem, idx, tmp / f["output"], tmp)
         for f in spec["files"]:

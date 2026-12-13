@@ -58,8 +58,11 @@ def test_deterministic_and_replaces_cleanly(out, tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "OUT", tmp_path)
     stale = paths.dataset_dir(P, "stale")
     stale.mkdir(parents=True)
+    stale_run = paths.run_dir(P, "seed-001", "cobol")
+    stale_run.mkdir(parents=True)
     gen.generate(P, count=COUNT, seed=1)
     assert not stale.exists()
+    assert not stale_run.exists()  # runs of the previous datasets are removed too
     assert snapshot(paths.program_dir(P) / "datasets") == snapshot(out)
     gen.generate(P, count=2, seed=1)  # fewer seeds: the old seed-003.. dirs must go
     assert paths.datasets(P)[-1] == "seed-002"
@@ -166,7 +169,18 @@ def rates(ds):
 def test_random_datasets_cover_the_interesting_space(out):
     seeds = [ds for ds in all_datasets(out) if ds.name.startswith("seed-")]
     seen = dict.fromkeys(
-        ["neg_bal", "zero_rate", "high_rate", "fallback", "boundary", "huge_bal", "no_activity"], 0
+        [
+            "neg_bal",
+            "zero_rate",
+            "high_rate",
+            "neg_rate",
+            "fallback",
+            "boundary",
+            "huge_bal",
+            "double_trap",
+            "no_activity",
+        ],
+        0,
     )
     for ds in seeds:
         rate = rates(ds)
@@ -174,6 +188,7 @@ def test_random_datasets_cover_the_interesting_space(out):
         tcat = lines(ds, "tcatbal")
         assert 10 <= len(groups) <= 60
         per_acct = {}
+        cent = Decimal("0.01")
         for r in tcat:
             per_acct[r[:11]] = per_acct.get(r[:11], 0) + 1
             bal = zoned.decode(r[17:28], 2, True)
@@ -186,6 +201,10 @@ def test_random_datasets_cover_the_interesting_space(out):
             seen["huge_bal"] += abs(bal) >= 10**8
             seen["zero_rate"] += rate[key] == 0
             seen["high_rate"] += rate[key] >= 1000
+            seen["neg_rate"] += rate[key] < 0
+            # exact whole cents that binary floating point truncates one cent low
+            double = Decimal(float(bal) * float(rate[key]) / 1200).quantize(cent, ROUND_DOWN)
+            seen["double_trap"] += interest == interest.quantize(cent) and double != interest
             # third decimal >= 5: truncating and rounding give different cents
             seen["boundary"] += abs(interest) * 100 % 1 >= Decimal("0.5")
         assert all(1 <= n <= 5 for n in per_acct.values())

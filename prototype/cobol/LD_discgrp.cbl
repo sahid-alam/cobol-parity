@@ -21,6 +21,10 @@
        01 N PIC 9(6) VALUE 0.
        PROCEDURE DIVISION.
            OPEN INPUT INF OUTPUT OUTF
+           IF FS NOT = '00'
+             DISPLAY 'OPEN FS=' FS
+             STOP RUN RETURNING 8
+           END-IF
            PERFORM UNTIL EOF = 'Y'
              READ INF AT END MOVE 'Y' TO EOF
                NOT AT END MOVE IREC TO OREC WRITE OREC
