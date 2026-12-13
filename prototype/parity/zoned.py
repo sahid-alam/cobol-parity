@@ -9,13 +9,20 @@ from parity.model import ParityError
 _NEG = {chr(ord("p") + d): str(d) for d in range(10)}  # p..y = negative 0..9
 
 
-def encode(value: Decimal | int | str, int_digits: int, scale: int, signed: bool) -> str:
-    """Store `value` the way a COBOL MOVE/COMPUTE without ROUNDED / SIZE ERROR would."""
+def encode(
+    value: Decimal | int | str, int_digits: int, scale: int, signed: bool, *, move: bool = False
+) -> str:
+    """Store `value` the way GnuCOBOL does without ROUNDED / ON SIZE ERROR.
+
+    The sign is decided before high-order truncation, so an overflow that leaves only zeros
+    keeps a negative sign ("000p"). COMPUTE decides it after low-order truncation (-0.04 into
+    V9 is "0000"); MOVE copies the source sign as is (-0.001 into V99 is "00000p").
+    """
     v = Decimal(value)
-    digits = int(abs(v).scaleb(scale).to_integral_value(rounding=ROUND_DOWN))
-    digits %= 10 ** (int_digits + scale)  # high-order truncation
-    text = str(digits).zfill(int_digits + scale)
-    if signed and v < 0 and digits:
+    scaled = int(abs(v).scaleb(scale).to_integral_value(rounding=ROUND_DOWN))
+    negative = v < 0 and (move or scaled != 0)
+    text = str(scaled % 10 ** (int_digits + scale)).zfill(int_digits + scale)
+    if signed and negative:
         text = text[:-1] + chr(ord(text[-1]) + 0x40)
     return text
 

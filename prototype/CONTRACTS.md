@@ -19,7 +19,7 @@ Paths are relative to `prototype/` unless they start with `spike/`, which is `<r
 1. **Zoned decimal sign (ASCII convention).** Positive and unsigned values are plain digits. Negative values store the last digit + 0x40: `0`→`p` … `9`→`y`, e.g. −12.34 in S9(4)V99 is `00123t`.
 2. **EBCDIC overpunch is not decoded.** `{`, `A`–`I`, `}`, `J`–`R` (used in CardDemo's own ASCII data files) give garbage. Test data must use fact 1's encoding.
 3. **Store without ROUNDED truncates toward zero:** 19.536 → 19.53, −24.6912 → −24.69.
-4. **Store without ON SIZE ERROR drops high-order digits silently:** 8333324999.916 into S9(9)V99 → 333324999.91. ADD into S9(10)V99: 10015824998.99 → 15824998.99.
+4. **Store without ON SIZE ERROR drops high-order digits silently:** 8333324999.916 into S9(9)V99 → 333324999.91. ADD into S9(10)V99: 10015824998.99 → 15824998.99. The sign is decided before that truncation, so an overflow to all zeros stays negative (`-1000` into S9(3)V9 → `000p`). COMPUTE decides the sign after low-order truncation (`-0.04` into S9(3)V9 → `0000`), while MOVE keeps the source sign (`-0.001` into S9(4)V99 → `00000p`).
 5. **WORKING-STORAGE without VALUE starts as low-values (0x00 bytes).** STRING leaves the rest of the target untouched. So TRAN-DESC after `'Int. for a/c ' + ACCT-ID` has 76 trailing 0x00 bytes, and the TRAN-RECORD FILLER (bytes 330–349) is 0x00.
 6. **Last-account quirk:** the main loop exits as soon as END-OF-FILE = 'Y', so `1050-UPDATE-ACCOUNT` never runs for the **last** account. Its balance and cycle credit/debit stay unchanged. The Java must reproduce this.
 7. **DEFAULT fallback:** a missing (group, type, cat) in DISCGRP gives status 23. It prints two DISPLAY lines and rereads with group `DEFAULT`.
