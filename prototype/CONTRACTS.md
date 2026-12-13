@@ -41,7 +41,9 @@ out/<PROGRAM>/
       transact.out  acct.out         # fixed-length records, no newlines (names from spec "output")
       stdout.txt  rc.txt
   impl/<impl>/classes                # compiled candidate Java (translated, faults)
-  report.json  report.md
+  results/verify-<impl>.json         # list of Comparison (dataclasses.asdict), written by cli via report.save_results
+  results/faults.json                # list of FaultResult, written by cli via report.save_results
+  report.json  report.md             # from report.build_report, reads parse.json + results/*
 ```
 
 Datasets: `edge` (hand-made, every tag below) plus `seed-001` … `seed-NNN` (random, reproducible from the seed).
@@ -74,7 +76,7 @@ zoned.decode(text: str, scale, signed) -> Decimal
 | `parity/parse.py` | C | `parse(program) -> dict` and writes `parse.json` (schema in §8) |
 | `parity/layout.py` | C | `record_layout(program, file) -> list[Field]`, where `Field(name, offset, length, kind: "alpha"/"zoned", int_digits, scale, signed)` |
 | `parity/cli.py` | D | `main()`: `parity {parse,gen,translate,verify,faults,report,demo} PROGRAM [opts]` |
-| `parity/report.py` | D | `build_report(program) -> Path`; rich rendering helpers used by cli |
+| `parity/report.py` | D | `save_results(program, name, items) -> Path`; `build_report(program) -> Path`; rich rendering helpers used by cli |
 | `parity/javarun.py` | E | `build() -> Path` (mvn package, returns runtime jar); `compile_candidate(program, impl, source: Path) -> Path`; `run(program, dataset, impl="reference") -> RunResult` |
 | `parity/compare.py` | E | `compare(program, cobol: RunResult, java: RunResult) -> Comparison`; `verify(program, impl="reference", datasets=None) -> list[Comparison]` |
 | `parity/translate.py` | F | `translate(program, provider="claude", use_cache=True) -> Path` (Java source); cache in `cache/<PROGRAM>/` (committed) |
@@ -123,6 +125,7 @@ Modules talk only through these functions and the §4 files. No module prints ex
 ## 9. Git and review
 
 - One branch per package: `pkg/<letter>-<name>`. Stay inside the owned files; touch shared files only by asking the lead.
+- CLI exit codes: 0 all good, 1 behaviour mismatch or a planted fault not caught, 2 error (ParityError, build failure).
 - Before handing back: `ruff check`, `ruff format --check`, `pytest`, `mvn -q verify` must all pass.
 - Handback note: what was built, how it was tested, and known gaps.
 - Every package then gets an independent review agent (code plus this contract only), then the lead's review, then merge.
