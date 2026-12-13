@@ -135,29 +135,18 @@ def do_gen(con: Console, program: str, count: int = 20, seed: int = 1, brief: bo
     return metas
 
 
-def _snapshot(folder: Path) -> dict[str, float]:
-    if not folder.is_dir():
-        return {}
-    return {str(p): p.stat().st_mtime for p in folder.rglob("*") if p.is_file()}
-
-
-def do_translate(
-    con: Console, program: str, provider: str = "claude", use_cache: bool = True
-) -> Path:
+def do_translate(con: Console, program: str, provider: str = "claude", use_cache: bool = True):
+    """Returns the `Translation` (CONTRACTS §5)."""
     translate = api("translate", "translate")
-    # ponytail: translate() returns only a path, so hit/miss is read off the cache folder
-    cache = paths.PROTO / "cache" / program
-    before = _snapshot(cache)
-    start = time.perf_counter()
     with busy(con, f"Translating {program} to Java with {provider}…"):
-        src = Path(translate(program, provider=provider, use_cache=use_cache))
-    seconds = time.perf_counter() - start
-    if not use_cache:
-        cached = Text("bypassed (live translation)", style="warn")
-    elif before and _snapshot(cache) == before:
+        t = translate(program, provider=provider, use_cache=use_cache)
+    src = Path(t.source)
+    if t.cached:
         cached = Text("hit (replayed from cache)", style="ok")
-    else:
+    elif use_cache:
         cached = Text("miss (translated live, now cached)", style="warn")
+    else:
+        cached = Text("bypassed (live translation)", style="warn")
     lines = src.read_text(errors="replace").splitlines() if src.exists() else []
     tags = sum(1 for line in lines if report.RULE_RE.search(line))
     con.print(
@@ -165,14 +154,15 @@ def do_translate(
             "Translation",
             [
                 ("Java source", report.rel(src)),
+                ("Model", " · ".join(x for x in (t.provider, t.model) if x)),
                 ("Cache", cached),
                 ("Lines", f"{len(lines):,}"),
                 ("// RULE tags", tags),
-                ("Time", f"{seconds:.1f}s"),
+                ("Time", f"{t.seconds:.1f}s"),
             ],
         )
     )
-    return src
+    return t
 
 
 def _records(c: dict) -> int:
@@ -184,6 +174,8 @@ def _result_cell(c: dict) -> Text:
         return Text(f"{TICK} match", style="ok")
     if c["diffs"]:
         return Text(f"{CROSS} {report.plural(len(c['diffs']), 'field diff')}", style="bad")
+    if c["rc_cobol"] != c["rc_java"]:
+        return Text(f"{CROSS} rc {c['rc_cobol']} vs {c['rc_java']}", style="bad")
     if not c["stdout_equal"]:
         return Text(f"{CROSS} stdout differs", style="bad")
     return Text(f"{CROSS} record count", style="bad")
@@ -220,12 +212,14 @@ def do_verify(
         cobol_build(program)
         java_build()
         if impl == "translated":
-            source = source or api("translate", "translate")(program)
+            source = source or api("translate", "translate")(program).source
             api("javarun", "compile_candidate")(program, impl, Path(source))
+        elif impl.startswith("fault-"):
+            api("faults", "apply")(program, impl.removeprefix("fault-"))
     con.print(Text(f"{TICK} built COBOL reference and Java ({impl})", style="ok"))
 
     metas = report.dataset_meta(program)
-    skip = report.abend_datasets(metas)
+    skip = report.abend_datasets(metas) & set(names)
     comparisons, rows = [], []
     with busy(con, f"Running COBOL and Java ({impl}) on {len(names)} datasets…") as status:
         if not brief:
@@ -239,6 +233,7 @@ def do_verify(
             jav = java_run(program, name, impl)
             status.update(Text(f"{step}: comparing…"))
             cmp = compare(program, cob, jav)
+            cmp.rc_cobol, cmp.rc_java = cob.rc, jav.rc  # the runs are the source of truth
             comparisons.append(cmp)
             c = report.to_jsonable(cmp)
             rows.append(c)
@@ -254,6 +249,7 @@ def do_verify(
                         Text(tags, style="muted"),
                     )
                 )
+    path = report.save_results(program, f"verify-{impl}", comparisons)
 
     stdout_ok = sum(1 for c in rows if c["stdout_equal"])
     con.print()
@@ -262,7 +258,8 @@ def do_verify(
         line += f" · {len(skip)} abend datasets kept out of the record counts"
     con.print(Text(line, style="head"))
     con.print(report.summary_table(rows, skip))
-    for m in report.masks(program):
+    masked = report.masks(program)
+    for m in masked:
         con.print(Text(f"masked: {m}", style="muted"))
     bad = [c for c in rows if not report.comparison_ok(c)]
     decode = report.field_decoder(program)
@@ -273,16 +270,10 @@ def do_verify(
 
     totals = report.file_totals(rows, skip).values()
     n_cmp, n_eq = sum(t["compared"] for t in totals), sum(t["equal"] for t in totals)
-    if not bad:
-        con.print(
-            report.verdict(
-                True,
-                f"EQUIVALENT · {impl}: {len(rows)}/{len(rows)} datasets, "
-                f"{n_eq:,} records byte-identical",
-                "COBOL and Java outputs and stdout compared byte for byte",
-            )
-        )
-    else:
+    how = "outputs, stdout and exit codes compared byte for byte"
+    if masked:
+        how += " (" + ", ".join(m.rsplit(": ", 1)[-1] for m in masked) + " masked)"
+    if bad:
         n_diffs = sum(len(c["diffs"]) for c in bad)
         con.print(
             report.verdict(
@@ -292,7 +283,19 @@ def do_verify(
                 f"{report.pct(n_eq, n_cmp)} of records identical",
             )
         )
-    path = report.save_results(program, f"verify-{impl}", comparisons)
+    elif n_cmp == 0:
+        con.print(
+            report.verdict(None, f"NO RECORDS COMPARED · {impl}: nothing to prove equivalence", how)
+        )
+    else:
+        con.print(
+            report.verdict(
+                True,
+                f"EQUIVALENT · {impl}: {len(rows)}/{len(rows)} datasets, "
+                f"{n_eq:,} records byte-identical",
+                how,
+            )
+        )
     con.print(Text(f"results → {report.rel(path)}", style="muted"))
     return comparisons
 
@@ -301,9 +304,10 @@ def do_faults(con: Console, program: str) -> list:
     run_faults = api("faults", "run_faults")
     with busy(con, "Planting typical AI mistakes and re-verifying each one…"):
         results = run_faults(program)
-    rows = report.to_jsonable(results)
-    if not rows:
+    if not results:
         raise ParityError("no planted faults defined")
+    path = report.save_results(program, "faults", results)
+    rows = report.to_jsonable(results)
     con.print(report.faults_table(rows, report.field_decoder(program)))
     caught = sum(1 for r in rows if r["caught"])
     missed = [r["fault"].get("id", "?") for r in rows if not r["caught"]]
@@ -311,10 +315,11 @@ def do_faults(con: Console, program: str) -> list:
         report.verdict(
             not missed,
             f"{caught}/{len(rows)} planted faults caught",
-            f"not caught: {', '.join(missed)}" if missed else "every planted mistake changed bytes",
+            f"not caught: {', '.join(missed)}"
+            if missed
+            else "every planted mistake changed the observable behaviour",
         )
     )
-    path = report.save_results(program, "faults", results)
     con.print(Text(f"results → {report.rel(path)}", style="muted"))
     return results
 
@@ -342,22 +347,27 @@ def do_demo(con: Console, program: str, live: bool = False) -> int:
     step(2)
     do_gen(con, program, brief=True)
     step(3)
-    source = do_translate(con, program, use_cache=not live)
+    translation = do_translate(con, program, use_cache=not live)
     step(4)
     comparisons = do_verify(con, program, "reference", brief=True)
-    comparisons += do_verify(con, program, "translated", brief=True, source=source)
+    comparisons += do_verify(con, program, "translated", brief=True, source=translation.source)
     step(5)
     faults = do_faults(con, program)
     step(6)
     data = do_report(con, program, brief=True)
     con.print()
     con.print(report.scoreboard(data["summary"], time.perf_counter() - start))
-    return _code(comparisons, faults)
+    return max(_code(comparisons, faults), _verdict_code(data))
 
 
 def _code(comparisons: list, faults: list = ()) -> int:
     bad = any(not c.ok for c in comparisons) or any(not f.caught for f in faults)
     return MISMATCH if bad else OK
+
+
+def _verdict_code(data: dict) -> int:
+    """CONTRACTS §9: anything but EQUIVALENT (INCOMPLETE included) exits 1."""
+    return OK if data["summary"]["verdict"] == "EQUIVALENT" else MISMATCH
 
 
 # ---------------------------------------------------------------- argparse
@@ -413,7 +423,7 @@ def run(con: Console, args: argparse.Namespace) -> int:
         case "faults":
             return _code([], do_faults(con, args.program))
         case "report":
-            do_report(con, args.program)
+            return _verdict_code(do_report(con, args.program))
         case "demo":
             return do_demo(con, args.program, args.live)
     return OK

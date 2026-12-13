@@ -36,11 +36,9 @@ def to_jsonable(obj):
         return {str(k): to_jsonable(v) for k, v in obj.items()}
     if isinstance(obj, list | tuple):
         return [to_jsonable(v) for v in obj]
-    if isinstance(obj, set | frozenset):
-        return sorted((to_jsonable(v) for v in obj), key=str)
     if obj is None or isinstance(obj, str | int | float | bool):
         return obj
-    return str(obj)  # Path, Decimal, and anything opaque (e.g. a callable Fault.patch)
+    return str(obj)  # Path, Decimal
 
 
 def results_dir(program: str) -> Path:
@@ -68,6 +66,7 @@ def comparison_ok(c: dict) -> bool:
     """`Comparison.ok` for the JSON form (asdict drops properties)."""
     return (
         c["stdout_equal"]
+        and c.get("rc_cobol", 0) == c.get("rc_java", 0)
         and not c["diffs"]
         and all(
             s["records_cobol"] == s["records_java"] == s["records_equal"]
@@ -105,7 +104,7 @@ def dataset_meta(program: str) -> dict[str, dict]:
     metas = {}
     for name in paths.datasets(program):
         f = paths.dataset_dir(program, name) / "meta.json"
-        metas[name] = json.loads(f.read_text()) if f.exists() else {"name": name, "tags": []}
+        metas[name] = {"name": name, "tags": []} | (json.loads(f.read_text()) if f.exists() else {})
     return metas
 
 
@@ -128,14 +127,25 @@ def masks(program: str) -> list[str]:
 
 
 def show(raw: str, limit: int = 32) -> str:
-    """Raw record bytes as a readable one-liner: control bytes escaped, runs collapsed."""
+    """Raw record bytes as a readable one-liner: non-ASCII and control escaped, runs collapsed."""
 
     def esc(m: re.Match) -> str:
-        code, n = f"\\x{ord(m.group(1)):02x}", len(m.group(0))
+        o, n = ord(m.group(1)), len(m.group(0))
+        code = f"\\x{o:02x}" if o <= 0xFF else f"\\u{o:04x}"
         return code if n == 1 else f"{code}*{n}"
 
     s = re.sub(r"([^\x20-\x7e])\1*", esc, raw)
     return s if len(s) <= limit else s[: limit - 1] + "…"
+
+
+def show_pair(a: str, b: str, limit: int = 32) -> tuple[str, str]:
+    """Both sides clipped to one window that starts near the first differing character,
+    so two long values never look identical after clipping."""
+    same = (k for k, (x, y) in enumerate(zip(a, b, strict=False)) if x != y)
+    i = next(same, min(len(a), len(b)))
+    start = 0 if len(show(a[:i], 10**6)) <= limit - 8 else i - 4
+    pre = "…" if start else ""
+    return pre + show(a[start:], limit - len(pre)), pre + show(b[start:], limit - len(pre))
 
 
 def field_decoder(program: str) -> Callable[[str, str, str], str | None]:
@@ -157,17 +167,17 @@ def field_decoder(program: str) -> Callable[[str, str, str], str | None]:
             return None
         try:
             return str(zoned.decode(raw, f.scale, f.signed))
-        except ParityError:
+        except (ParityError, ValueError, ArithmeticError):
             return None
 
     return decode
 
 
-def value(raw: str, decoded: str | None, style: str = "") -> Text:
-    """Decoded value with the raw bytes underneath; never parsed as markup."""
+def value(shown: str, decoded: str | None, style: str = "") -> Text:
+    """Decoded value with the (already clipped) raw bytes underneath; never parsed as markup."""
     if decoded is None:
-        return Text(f"'{show(raw)}'", style=style)
-    return Text.assemble((decoded, style), "\n", (show(raw), "muted"))
+        return Text(f"'{shown}'", style=style)
+    return Text.assemble((decoded, style), "\n", (shown, "muted"))
 
 
 # ---------------------------------------------------------------- rich look
@@ -190,9 +200,14 @@ def make_console(no_color: bool = False, stderr: bool = False) -> Console:
     """--no-color / NO_COLOR: plain text, no styles and no cursor control (CI logs, recordings)."""
     if no_color or os.environ.get("NO_COLOR"):
         return Console(
-            theme=THEME, stderr=stderr, color_system=None, force_terminal=False, highlight=False
+            theme=THEME,
+            stderr=stderr,
+            color_system=None,
+            force_terminal=False,
+            highlight=False,
+            markup=False,
         )
-    return Console(theme=THEME, stderr=stderr, highlight=False)
+    return Console(theme=THEME, stderr=stderr, highlight=False, markup=False)
 
 
 def table(*columns: str, title: str | None = None, **kw) -> Table:
@@ -219,18 +234,20 @@ def kv_panel(title: str, rows: list[tuple[str, object]]) -> Panel:
     grid.add_column()
     for k, v in rows:
         grid.add_row(k, v if isinstance(v, Text) else Text(str(v)))
-    return Panel(grid, title=title, title_align="left", border_style="accent", expand=False)
+    return Panel(grid, title=Text(title), title_align="left", border_style="accent", expand=False)
 
 
 def step_header(i: int, n: int, name: str) -> Rule:
     return Rule(Text(f" {i}/{n}  {name} ", style="head"), align="left", style="accent")
 
 
-def verdict(ok: bool, headline: str, detail: str = "") -> Panel:
-    text = Text.assemble((f"{TICK if ok else CROSS}  {headline}", "bold ok" if ok else "bold bad"))
+def verdict(ok: bool | None, headline: str, detail: str = "") -> Panel:
+    """ok=True green, False red, None yellow (nothing wrong found, but not enough evidence)."""
+    style, sign = {True: ("ok", TICK), False: ("bad", CROSS), None: ("warn", "!")}[ok]
+    text = Text(f"{sign}  {headline}", style=f"bold {style}")
     if detail:
         text.append(f"\n{detail}", style="muted")
-    return Panel(text, border_style="ok" if ok else "bad", padding=(0, 2))
+    return Panel(text, border_style=style, padding=(0, 2))
 
 
 def progress_row(*cells: object, header: bool = False) -> Table:
@@ -270,14 +287,14 @@ def diff_panel(c: dict, decode: Callable[[str, str, str], str | None], limit: in
     t = table("File", "Rec #", "Field", "Offset", "COBOL (reference)", "Java")
     t.columns[1].justify = t.columns[3].justify = "right"
     for d in c["diffs"][:limit]:
-        dec = (decode(d["file"], d["field"], d["cobol"]), decode(d["file"], d["field"], d["java"]))
+        cob, jav = show_pair(d["cobol"], d["java"])
         t.add_row(
             d["file"],
             str(d["record"] + 1),  # FieldDiff.record is 0-based
             Text(d["field"], style="bold"),
             str(d["offset"]),
-            value(d["cobol"], dec[0]),
-            value(d["java"], dec[1], "bad"),
+            value(cob, decode(d["file"], d["field"], d["cobol"])),
+            value(jav, decode(d["file"], d["field"], d["java"]), "bad"),
         )
     parts: list = [t] if c["diffs"] else []
     rest = len(c["diffs"]) - limit
@@ -285,6 +302,8 @@ def diff_panel(c: dict, decode: Callable[[str, str, str], str | None], limit: in
         parts.append(Text(f"… and {plural(rest, 'more field difference')}", style="muted"))
     if not c["stdout_equal"]:
         parts.append(Text("stdout (DISPLAY output) differs", style="bad"))
+    if c.get("rc_cobol", 0) != c.get("rc_java", 0):
+        parts.append(Text(f"exit code: COBOL {c['rc_cobol']}, Java {c['rc_java']}", style="bad"))
     for name, s in c["files"].items():
         if s["records_cobol"] != s["records_java"]:
             parts.append(
@@ -295,7 +314,7 @@ def diff_panel(c: dict, decode: Callable[[str, str, str], str | None], limit: in
                 )
             )
     title = f"{c['dataset']} · {plural(len(c['diffs']), 'field difference')}"
-    return Panel(Group(*parts), title=title, title_align="left", border_style="bad")
+    return Panel(Group(*parts), title=Text(title), title_align="left", border_style="bad")
 
 
 def plural(n: int, word: str) -> str:
@@ -306,10 +325,11 @@ def first_diff_text(r: dict, decode: Callable[[str, str, str], str | None]) -> T
     d = r.get("first_diff")
     if not d:
         if r["caught"]:
-            return Text("stdout or record count differs", style="muted")
+            return Text(r.get("detail") or "stdout or record count differs", style="muted")
         return Text("no difference found", style="bad")
-    cob = decode(d["file"], d["field"], d["cobol"]) or f"'{show(d['cobol'], 20)}'"
-    jav = decode(d["file"], d["field"], d["java"]) or f"'{show(d['java'], 20)}'"
+    raw = show_pair(d["cobol"], d["java"], 20)
+    cob = decode(d["file"], d["field"], d["cobol"]) or f"'{raw[0]}'"
+    jav = decode(d["file"], d["field"], d["java"]) or f"'{raw[1]}'"
     return Text.assemble(
         (d["field"], "bold"), f"  rec {d['record'] + 1}  ", cob, " → ", (jav, "bad")
     )
@@ -336,7 +356,7 @@ def scoreboard(summary: dict, seconds: float | None = None) -> Panel:
     caught, total = summary["faults_caught"], summary["faults_total"]
     rows = [
         ("Business rules extracted", f"{summary['rules']:,}"),
-        ("Datasets", f"{summary['datasets']:,}"),
+        (f"Datasets verified ({summary['impl'] or '-'})", f"{summary['datasets']:,}"),
         (f"Records compared ({summary['impl'] or '-'} Java)", f"{summary['records_compared']:,}"),
         ("Byte-level match", summary["match_pct"]),
         ("Planted faults caught", f"{caught}/{total}" if total else "n/a"),
@@ -347,9 +367,11 @@ def scoreboard(summary: dict, seconds: float | None = None) -> Panel:
         grid.add_row(k, v)
     ok = summary["verdict"] == "EQUIVALENT"
     style = "ok" if ok else "warn" if summary["verdict"] == "INCOMPLETE" else "bad"
+    parts = [grid, Text(""), Text(summary["verdict"], style=f"bold {style}")]
+    parts += [Text(f"· {n}", style="muted") for n in summary.get("notes", [])]
     return Panel(
-        Group(grid, Text(""), Text(summary["verdict"], style=f"bold {style}")),
-        title=f"{summary['program']} scoreboard",
+        Group(*parts),
+        title=Text(f"{summary['program']} scoreboard"),
         title_align="left",
         border_style=style,
         expand=False,
@@ -415,50 +437,75 @@ def trace_rules(program: str) -> dict[str, list[dict]]:
 
 
 def _verify_results(program: str) -> dict[str, list[dict]]:
-    out = {}
-    for f in sorted(results_dir(program).glob("verify-*.json")):
-        out[f.stem.removeprefix("verify-")] = json.loads(f.read_text())
-    return out
+    return {
+        f.stem.removeprefix("verify-"): load_results(program, f.stem)
+        for f in sorted(results_dir(program).glob("verify-*.json"))
+    }
 
 
 def _summary(program, rules, metas, verify, faults) -> dict:
+    """CONTRACTS §9: EQUIVALENT needs the translated Java verified on every non-abend dataset
+    on disk (equal rc included) and a non-empty fault suite with every fault caught."""
     skip = abend_datasets(metas)
-    main = [c for impl, cs in verify.items() if not impl.startswith("fault-") for c in cs]
     # Headline numbers describe the Java under proof: the AI translation once it exists.
     impl = next((i for i in ("translated", "reference") if i in verify), None)
-    totals = file_totals(verify.get(impl, []), skip).values()
+    shown = verify.get(impl, [])
+    totals = file_totals(shown, skip).values()
     n_compared, n_equal = sum(t["compared"] for t in totals), sum(t["equal"] for t in totals)
     caught = sum(1 for r in faults if r["caught"])
-    if not main:
-        result = "INCOMPLETE"
-    elif all(comparison_ok(c) for c in main) and caught == len(faults):
-        result = "EQUIVALENT"
+
+    differ = [
+        i
+        for i, cs in verify.items()
+        if not i.startswith("fault-") and not all(comparison_ok(c) for c in cs)
+    ]
+    missed = [r["fault"].get("id", "?") for r in faults if not r["caught"]]
+    notes = [f"{i} Java differs from COBOL" for i in differ]
+    if missed:
+        notes.append(f"planted faults not caught: {', '.join(missed)}")
+    if "translated" not in verify:
+        notes.append("translated Java not verified")
     else:
-        result = "NOT EQUIVALENT"
+        done = {c["dataset"] for c in verify["translated"]}
+        if missing := set(metas) - skip - done:
+            notes.append(f"{plural(len(missing), 'dataset')} on disk not verified (translated)")
+        if stale := done - set(metas):
+            notes.append(f"stale results: {plural(len(stale), 'dataset')} no longer on disk")
+    if not faults:
+        notes.append("planted faults not run")
+    if n_compared == 0:
+        notes.append("no records compared")
+    result = "NOT EQUIVALENT" if differ or missed else "INCOMPLETE" if notes else "EQUIVALENT"
     return {
         "program": program,
         "impl": impl,
         "rules": len(rules),
-        "datasets": len(metas) or len({c["dataset"] for c in main}),
+        "datasets": len(shown),
+        "datasets_on_disk": len(metas),
         "records_compared": n_compared,
         "records_equal": n_equal,
         "match_pct": pct(n_equal, n_compared),
         "faults_caught": caught,
         "faults_total": len(faults),
         "verdict": result,
+        "notes": notes,
     }
 
 
 def _rule_rows(rules, trace, metas, verify) -> list[dict]:
     rows = []
     for r in rules:
-        tags = KIND_TAGS.get(r.get("kind", ""), set())
-        targeted = sorted(n for n, m in metas.items() if tags & set(m.get("tags", [])))
+        kind = r.get("kind", "")
+        if kind in KIND_TAGS:
+            targeted = sorted(n for n, m in metas.items() if KIND_TAGS[kind] & set(m["tags"]))
+            exercised = targeted or "no targeting dataset"
+        else:  # io and unknown kinds: every dataset runs that code
+            targeted, exercised = None, "all datasets"
         evidence = {}
         for impl, cs in verify.items():
             if impl.startswith("fault-"):
                 continue
-            hit = [c for c in cs if not targeted or c["dataset"] in targeted]
+            hit = [c for c in cs if targeted is None or c["dataset"] in targeted]
             evidence[impl] = {
                 "datasets": [c["dataset"] for c in hit],
                 "matched": sum(1 for c in hit if comparison_ok(c)),
@@ -467,11 +514,11 @@ def _rule_rows(rules, trace, metas, verify) -> list[dict]:
         rows.append(
             {
                 "id": r["id"],
-                "kind": r.get("kind", ""),
+                "kind": kind,
                 "paragraph": r.get("paragraph", ""),
                 "summary": r.get("summary", ""),
                 "java": trace.get(r["id"], []),
-                "exercised_by": targeted or "all datasets",
+                "exercised_by": exercised,
                 "evidence": evidence,
             }
         )
@@ -502,11 +549,12 @@ def _markdown(rep: dict, decode: Callable[[str, str, str], str | None]) -> str:
         return decode(d["file"], d["field"], d[side]) or f"'{show(d[side])}'"
 
     md = [f"# {s['program']} equivalence evidence", "", f"**Verdict: {s['verdict']}**", ""]
+    md += [f"- {n}" for n in s["notes"]] + ([""] if s["notes"] else [])
     md += _md_table(
         ["Measure", "Value"],
         [
             ["Business rules extracted", s["rules"]],
-            ["Datasets", s["datasets"]],
+            ["Datasets verified", f"{s['datasets']} of {s['datasets_on_disk']} on disk"],
             ["Java measured", s["impl"] or "-"],
             ["Records compared", f"{s['records_compared']:,}"],
             ["Byte-identical records", f"{s['records_equal']:,}"],
@@ -584,7 +632,7 @@ def _markdown(rep: dict, decode: Callable[[str, str, str], str | None]) -> str:
                         f"COBOL {val(d, 'cobol')} / Java {val(d, 'java')}"
                     )
                     if (d := f["first_diff"])
-                    else "-",
+                    else f["detail"] or "-",
                 ]
                 for f in rep["faults"]
             ],
@@ -607,8 +655,8 @@ def build_report(program: str) -> Path:
     rules = parsed.get("rules", [])
     metas = dataset_meta(program)
     verify = _verify_results(program)
-    faults_file = results_dir(program) / "faults.json"
-    faults = json.loads(faults_file.read_text()) if faults_file.exists() else []
+    has_faults = (results_dir(program) / "faults.json").exists()
+    faults = load_results(program, "faults") if has_faults else []
     skip = abend_datasets(metas)
 
     rep = {
@@ -633,6 +681,7 @@ def build_report(program: str) -> Path:
                 "category": r["fault"].get("category", ""),
                 "caught": r["caught"],
                 "first_diff": r.get("first_diff"),
+                "detail": r.get("detail", ""),
             }
             for r in faults
         ],

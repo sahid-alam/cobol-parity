@@ -48,9 +48,16 @@ def test_save_load_round_trip(proto):
 
 
 def test_comparison_ok_matches_model():
-    good = Comparison(PROGRAM, "edge", "reference", {"t": FileStats(2, 2, 2)})
-    short = Comparison(PROGRAM, "edge", "reference", {"t": FileStats(2, 1, 1)})
-    for c in (good, short):
+    diff = FieldDiff("t", 0, "F", 0, 1, "a", "b")
+    cases = [
+        Comparison(PROGRAM, "edge", "reference", {"t": FileStats(2, 2, 2)}),
+        Comparison(PROGRAM, "edge", "reference", {"t": FileStats(2, 1, 1)}),
+        Comparison(PROGRAM, "edge", "reference", {"t": FileStats(2, 2, 2)}, stdout_equal=False),
+        Comparison(PROGRAM, "edge", "reference", {"t": FileStats(2, 2, 2)}, diffs=[diff]),
+        Comparison(PROGRAM, "edge", "reference", {"t": FileStats(2, 2, 2)}, rc_java=16),
+    ]
+    assert [c.ok for c in cases] == [True, False, False, False, False]
+    for c in cases:
         assert report.comparison_ok(report.to_jsonable(c)) == c.ok
 
 
@@ -60,6 +67,11 @@ def test_pct_and_show():
     assert report.pct(0, 0) == "n/a"
     assert report.show("Int. for a/c" + "\x00" * 76) == "Int. for a/c\\x00*76"
     assert report.show("x" * 50, 10) == "xxxxxxxxx…"
+    assert report.show("caf\u00e9 \u20ac") == "caf\\xe9 \\u20ac"
+    # long values that differ only at the end must not look identical after clipping
+    a, b = "A" * 60 + "X", "A" * 60 + "Y"
+    assert report.show_pair(a, b) == ("…AAAAX", "…AAAAY")
+    assert report.show_pair("0012", "0013") == ("0012", "0013")
 
 
 JAVA = """\
@@ -75,7 +87,7 @@ class Cbact04c {
 
 def _comparison(dataset, equal=2, diffs=()):
     return Comparison(
-        PROGRAM, dataset, "reference", {"transact": FileStats(2, 2, equal)}, True, list(diffs)
+        PROGRAM, dataset, "reference", {"transact": FileStats(2, 2, equal)}, diffs=list(diffs)
     )
 
 
@@ -94,6 +106,7 @@ def test_build_report(proto):
         {"id": "R1", "kind": "compute", "paragraph": "P1", "summary": "interest | truncated"},
         {"id": "R3", "kind": "quirk", "paragraph": "MAIN", "summary": "last account skipped"},
         {"id": "R10", "kind": "io", "paragraph": "P9", "summary": "write tx"},
+        {"id": "R4", "kind": "fallback", "paragraph": "P2", "summary": "DEFAULT reread"},
     ]
     out.mkdir(parents=True, exist_ok=True)
     (out / "parse.json").write_text(json.dumps({"rules": rules, "assumptions": ["PARM fixed"]}))
@@ -131,7 +144,8 @@ def test_build_report(proto):
     assert "interest \\| truncated" in md  # pipes escaped in markdown tables
 
     s = rep["summary"]
-    assert (s["verdict"], s["impl"]) == ("NOT EQUIVALENT", "reference")
+    assert (s["verdict"], s["impl"], s["datasets"]) == ("NOT EQUIVALENT", "reference", 3)
+    assert "translated Java not verified" in s["notes"]
     assert (s["records_compared"], s["records_equal"]) == (4, 3)  # abend-x left out
     assert (s["faults_caught"], s["faults_total"]) == (1, 1)
 
@@ -150,6 +164,10 @@ def test_build_report(proto):
     assert by_id["R3"]["exercised_by"] == ["edge"]
     assert by_id["R3"]["evidence"]["reference"] == {"datasets": ["edge"], "matched": 1, "total": 1}
     assert by_id["R10"]["exercised_by"] == "all datasets"
+    assert by_id["R10"]["evidence"]["reference"]["total"] == 3
+    # a fallback rule with no default-fallback dataset is not credited to the others
+    assert by_id["R4"]["exercised_by"] == "no targeting dataset"
+    assert by_id["R4"]["evidence"]["reference"] == {"datasets": [], "matched": 0, "total": 0}
     assert "Cbact04c.java:2,4" in md
 
 
