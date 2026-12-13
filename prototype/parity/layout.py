@@ -567,15 +567,19 @@ def find_copybook(directory: Path, name: str) -> Path:
     raise ParityError(f"copybook {name} not found in {directory}")
 
 
+def layout_problems(it: DataItem) -> list[str]:
+    """Why this item's bytes cannot be laid out or decoded (sizes are still measured)."""
+    sign = ["SIGN clause: sign position is not modelled"] if it.sign else []
+    return it.problems + sign
+
+
 def strict_fields(root: DataItem) -> list[Field]:
     """Elementary DISPLAY fields of a record, contiguous from offset 0, or ParityError."""
     out: list[Field] = []
     for it in root.walk():
         what = f"{root.name}: {it.name}"
-        if it.problems:
-            raise ParityError(f"{what}: {it.problems[0]}")
-        if it.sign or it.sync:
-            raise ParityError(f"{what}: SIGN/SYNC clauses not supported in record layouts")
+        if problems := layout_problems(it):
+            raise ParityError(f"{what}: {problems[0]}")
         if it.redefines or it.occurs:
             raise ParityError(f"{what}: REDEFINES/OCCURS not supported in record layouts")
         if it.usage != "DISPLAY":

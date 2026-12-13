@@ -21,6 +21,7 @@ from parity.layout import (
     ancestors,
     describe,
     is_literal,
+    layout_problems,
     parse_data,
     parse_pic,
     preprocess,
@@ -547,7 +548,7 @@ def _records(roots: list[DataItem], notes: list[str]) -> dict[str, list[dict]]:
         if key in out or key == "FILLER":
             key = f"{r.name}@{r.src_line}"
         fields = []
-        problems = [f"{it.name}: {p}" for it in r.walk() for p in it.problems]
+        problems = [f"{it.name}: {p}" for it in r.walk() for p in layout_problems(it)]
         if problems:
             notes.append(f"{key}: offsets unknown ({'; '.join(problems)})")
         for it in r.walk():

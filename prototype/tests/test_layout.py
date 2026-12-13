@@ -363,5 +363,5 @@ def test_unsupported_items_make_offsets_unknown():
     sl = layout.parse_data(tokenize(layout.preprocess(sl_cpy)))[0][0]
     sizes = [(it.name, it.length) for it in sl.children]
     assert sizes == [("SL-AMT", 5), ("SL-AMT2", 4), ("SL-X", 4)]
-    with pytest.raises(ParityError, match="SIGN/SYNC"):
+    with pytest.raises(ParityError, match="SIGN clause"):
         layout.strict_fields(sl)

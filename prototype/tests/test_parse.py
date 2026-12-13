@@ -383,6 +383,9 @@ def test_unsupported_layouts_mark_offsets_unknown():
     assert "offset" in r["records"]["R3"][0]
     notes = "\n".join(r["assumptions"])
     assert "R1: offsets unknown" in notes and "R2: offsets unknown" in notes
+    r = review("SIGNREC")  # SIGN only: sizes are right, the sign position is not modelled
+    assert all(f.get("offset_unknown") for f in r["records"]["SL-REC"])
+    assert "SL-REC: offsets unknown (SL-AMT: SIGN clause" in "\n".join(r["assumptions"])
 
 
 def test_negated_or_condition_is_described_as_always_true():
