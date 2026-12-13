@@ -1,0 +1,10 @@
+Translating CBACT04C to Java with claude…
+╭─ Translation ────────────────────────────────────────────╮
+│ Java source   out/CBACT04C/impl/translated/Cbact04c.java │
+│ Model         claude · claude-opus-5-5                   │
+│ Cache         bypassed (live translation)                │
+│ Lines         710                                        │
+│ // RULE tags  12                                         │
+│ Time          219.8s                                     │
+╰──────────────────────────────────────────────────────────╯
+rc=0

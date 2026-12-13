@@ -1,0 +1,33 @@
+OK   CBACT01C.cbl   lines=  430 paras= 17 files=4 rules=  4 assumptions=2
+OK   CBACT02C.cbl   lines=  178 paras=  6 files=1 rules=  0 assumptions=1
+OK   CBACT03C.cbl   lines=  178 paras=  6 files=1 rules=  0 assumptions=1
+OK   CBACT04C.cbl   lines=  652 paras= 23 files=5 rules= 11 assumptions=2
+OK   CBCUS01C.cbl   lines=  178 paras=  6 files=1 rules=  0 assumptions=1
+FAIL CBEXPORT.cbl   ParityError: CBEXPORT.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL CBIMPORT.cbl   ParityError: CBIMPORT.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL CBSTM03A.CBL   ParityError: CBSTM03A.CBL does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+OK   CBSTM03B.CBL   lines=  230 paras= 14 files=4 rules=  0 assumptions=13
+OK   CBTRN01C.cbl   lines=  494 paras= 18 files=6 rules=  0 assumptions=1
+OK   CBTRN02C.cbl   lines=  731 paras= 27 files=6 rules= 12 assumptions=2
+OK   CBTRN03C.cbl   lines=  649 paras= 27 files=6 rules=  5 assumptions=1
+FAIL COACTUPC.cbl   ParityError: COACTUPC.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COACTVWC.cbl   ParityError: COACTVWC.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COADM01C.cbl   ParityError: COADM01C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COBIL00C.cbl   ParityError: COBIL00C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+OK   COBSWAIT.cbl   lines=   41 paras=  1 files=0 rules=  0 assumptions=1
+FAIL COCRDLIC.cbl   ParityError: COCRDLIC.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COCRDSLC.cbl   ParityError: COCRDSLC.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COCRDUPC.cbl   ParityError: COCRDUPC.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COMEN01C.cbl   ParityError: COMEN01C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL CORPT00C.cbl   ParityError: CORPT00C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COSGN00C.cbl   ParityError: COSGN00C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COTRN00C.cbl   ParityError: COTRN00C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COTRN01C.cbl   ParityError: COTRN01C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COTRN02C.cbl   ParityError: COTRN02C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COUSR00C.cbl   ParityError: COUSR00C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COUSR01C.cbl   ParityError: COUSR01C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COUSR02C.cbl   ParityError: COUSR02C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+FAIL COUSR03C.cbl   ParityError: COUSR03C.cbl does not compile under cobc: /home/user/sahid-alam/cobol-parity/spike/carddem
+OK   CSUTLDTC.cbl   lines=  157 paras=  3 files=0 rules=  0 assumptions=4
+
+11 parsed, 20 failed
