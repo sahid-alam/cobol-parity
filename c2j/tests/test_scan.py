@@ -45,3 +45,17 @@ def test_names_and_extract():
 def test_jcl_continuation():
     steps = parse_jcl("//J JOB\n//S EXEC PGM=X\n//A DD DSN=A.B,\n//      DISP=SHR\n//B DD DSN=C.D(+1)\n")
     assert steps[0].dds == {"A": "A.B", "B": "C.D"}
+
+
+def test_inline_cards_procs_and_members(tmp_path: Path):
+    from c2j.scan import expand_procs
+
+    steps = parse_jcl(
+        "//J JOB\n//S1 EXEC PGM=SORT\n//SORTIN DD DSN=A.B,DISP=SHR\n//SORTOUT DD DSN=C.D(+1),\n"
+        "//    DISP=(NEW,CATLG)\n//SYSIN DD *\n SORT FIELDS=(1,5,CH,A)\n/*\n"
+        "//S2 EXEC PROC=P\n//X1.IN DD DSN=E.F\n")
+    assert steps[0].inline["SYSIN"].strip() == "SORT FIELDS=(1,5,CH,A)"
+    assert steps[0].creates == ["C.D"]
+    proc = parse_jcl("//P PROC\n//X1 EXEC PGM=IDCAMS\n//IN DD DSN=NULLFILE\n//SYSIN DD DSN=&LIB(MEM)\n")
+    out = expand_procs(steps, {"P": proc})
+    assert (out[1].program, out[1].dds["IN"], out[1].members["SYSIN"]) == ("IDCAMS", "E.F", "MEM")

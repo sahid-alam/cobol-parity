@@ -17,7 +17,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from c2j import __version__
-from c2j.convert import build_project, convert, seed_data
+from c2j.convert import build_project, convert, seed_data, smoke_and_heal
 from c2j.llm import DEFAULT_MODEL, Claude, LLMError
 from c2j.scan import scan
 
@@ -63,8 +63,15 @@ def cmd_convert(a) -> int:
         return 2
     name = a.name or re.sub(r"[^a-z0-9-]+", "-", repo.resolve().name.lower()).strip("-") or "app"
     package = a.package or f"com.modernized.{re.sub(r'[^a-z0-9]', '', name)}.programs"
-    con.print(f"\n[bold]Converting[/] with Claude [cyan]{a.model}[/] via {llm.via} · "
-              f"{a.jobs} in parallel · up to {a.max_repairs} compile-repair rounds → [bold]{out}[/]\n")
+    how = ("sandboxed agent per program" if a.mode == "agent" else
+           f"one-shot + {a.max_repairs} compile-repair rounds, failures escalate to the sandboxed agent")
+    con.print(f"\n[bold]Converting[/] with Claude [cyan]{a.model}[/] via {llm.via} · {a.jobs} in parallel · "
+              f"{how} · sandbox [cyan]{a.sandbox}[/] → [bold]{out}[/]\n")
+    if a.data:
+        out.mkdir(parents=True, exist_ok=True)
+        seeded = [x for d in a.data for x in seed_data(cb, out, Path(d))]
+        con.print(f"[bold]Seeded[/] {len(seeded)} JCL datasets from {', '.join(a.data)} into {out / 'data'} "
+                  "(agents and the smoke test run programs on them)")
     status = {p.id: "pending" for p in cb.programs if not only or p.id in only}
     started: dict[str, float] = {}
     lock = threading.Lock()
@@ -110,20 +117,38 @@ def cmd_convert(a) -> int:
         th = threading.Thread(target=tick, daemon=True)
         th.start()
         results = convert(cb, out, package=package, name=name, llm=llm, jobs=a.jobs,
-                          max_repairs=a.max_repairs, only=only, log=log, on_done=on_done)
+                          max_repairs=a.max_repairs, only=only, log=log, on_done=on_done,
+                          mode=a.mode, sandbox=a.sandbox)
         stop.set()
         th.join()
         live.update(render())
 
-    if a.data:
-        seeded = seed_data(cb, out, Path(a.data))
-        con.print(f"\n[bold]Seeded[/] {len(seeded)} JCL datasets from {a.data} into {out / 'data'}")
     con.print("\n[bold]Building the Java project[/] (Maven)…")
     ok, msg = build_project(out)
     if ok:
         con.print(f"[green]✓[/] built {out / 'target/app.jar'}")
     else:
         con.print(f"[red]✗ build failed[/]\n{msg}")
+    if ok and not a.no_smoke and any((out / "data").glob("*.txt")):
+        con.print("\n[bold]Smoke test[/]: running every converted JCL job on the sample data "
+                  "(crashing programs go back to the sandboxed agent)…")
+        runs = smoke_and_heal(cb, out, package=package, name=name, llm=llm, jobs=a.jobs,
+                              sandbox=a.sandbox, log=lambda p, m: con.print(f"  [yellow]{p}[/] {m}"))
+        t = Table(title="JCL jobs on sample data", title_justify="left")
+        for c in ("Job", "Steps", "rc", "Result"):
+            t.add_column(c)
+        col = {"ok": "green", "abend": "yellow", "crash": "red", "timeout": "red"}
+        for r in runs:
+            steps = " → ".join(s.program for s in cb.jobs[r.job])
+            note = {"abend": "abend (COBOL logic: input not produced by a skipped utility step)",
+                    "crash": "crash in " + ", ".join(r.crashed)}.get(r.status, r.status)
+            t.add_row(r.job, steps, str(r.rc), f"[{col.get(r.status, 'white')}]{note}[/]")
+        con.print(t)
+        results = {k: v for k, v in __import__("json").loads((out / ".c2j/results.json").read_text()).items()}
+        from c2j.convert import Result  # noqa: PLC0415
+
+        results = {k: Result(**v) for k, v in results.items()}
+        ok, msg = build_project(out)
     good = [r for r in results.values() if r.status == "ok"]
     bad = [r for r in results.values() if r.status != "ok"]
     con.print(Panel.fit(
@@ -167,7 +192,13 @@ def main(argv=None) -> int:
     c.add_argument("--only", help="comma-separated program ids (others are kept from earlier runs)")
     c.add_argument("--package", help="Java package for programs")
     c.add_argument("--name", help="project/artifact name")
-    c.add_argument("--data", help="directory of sample data files to seed data/<DSN>.txt for JCL jobs")
+    c.add_argument("--data", action="append", help="directory of sample data files to seed data/<DSN>.txt "
+                   "for JCL jobs (repeatable; a file named <DSN>.txt matches exactly)")
+    c.add_argument("--mode", choices=["fast", "agent"], default="fast",
+                   help="fast: one-shot + repair, escalate failures to the agent; agent: sandboxed agent for every program")
+    c.add_argument("--sandbox", choices=["local", "docker"], default="local",
+                   help="where the agent's compile/run checks execute (docker: throwaway container, no network)")
+    c.add_argument("--no-smoke", action="store_true", help="skip running the JCL jobs after the build")
     c.set_defaults(fn=cmd_convert)
     r = sub.add_parser("run", help="run the converted app: list | run PROG | job JOB | cics PROG")
     r.add_argument("project")

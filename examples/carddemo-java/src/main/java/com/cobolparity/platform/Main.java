@@ -73,19 +73,51 @@ public final class Main {
         }
         int maxRc = 0;
         for (String[] s : steps) {
-          // step \t JOB \t STEP \t PGM \t PARM \t DD=DSN;DD=DSN
+          // step \t JOB \t STEP \t PGM \t PARM \t DD=DSN;DD=DSN \t DD=base64(cards);...
+          System.getProperties().stringPropertyNames().stream()
+              .filter(k -> k.startsWith("dd."))
+              .toList()
+              .forEach(System::clearProperty);
+          Map<String, java.nio.file.Path> dds = new LinkedHashMap<>();
           for (String dd : s[5].split(";")) {
             int eq = dd.indexOf('=');
             if (eq > 0) {
-              System.setProperty(
-                  "dd." + dd.substring(0, eq), "data/" + dd.substring(eq + 1) + ".txt");
+              String path = "data/" + dd.substring(eq + 1) + ".txt";
+              System.setProperty("dd." + dd.substring(0, eq), path);
+              dds.put(dd.substring(0, eq), java.nio.file.Path.of(path));
+            }
+          }
+          Map<String, String> inline = new LinkedHashMap<>();
+          if (s.length > 6) {
+            for (String kv : s[6].split(";")) {
+              int eq = kv.indexOf('=');
+              if (eq > 0) {
+                inline.put(
+                    kv.substring(0, eq),
+                    new String(
+                        java.util.Base64.getDecoder().decode(kv.substring(eq + 1)),
+                        StandardCharsets.UTF_8));
+              }
             }
           }
           System.out.println("== " + args[1] + " step " + s[2] + " : " + s[3]);
+          if (Utilities.handles(s[3])) {
+            int urc = Utilities.run(s[3], dds, inline);
+            System.out.println("== step " + s[2] + " rc=" + urc);
+            maxRc = Math.max(maxRc, urc);
+            if (urc >= 8) {
+              break;
+            }
+            continue;
+          }
           if (UTILITIES.contains(s[3]) || s[3].startsWith("PROC=")) {
             System.out.println("   system utility step: not part of the converted code, skipped");
             continue;
           }
+          // ACCEPT reads the step's SYSIN (inline DD * cards); no SYSIN means end-of-file at once
+          System.setIn(
+              new java.io.ByteArrayInputStream(
+                  inline.getOrDefault("SYSIN", "").getBytes(StandardCharsets.ISO_8859_1)));
           int rc;
           try {
             rc = Programs.get(s[3]).run(s[4].isEmpty() ? new String[0] : new String[] {s[4]});

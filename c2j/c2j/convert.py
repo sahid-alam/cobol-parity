@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import shutil
@@ -96,7 +97,7 @@ def _copybook_closure(cb: Codebase, names: list[str]) -> list[tuple[str, str]]:
     return out
 
 
-def build_prompt(cb: Codebase, prog: Program, package: str) -> str:
+def build_prompt(cb: Codebase, prog: Program, package: str, inline: bool = True) -> str:
     cps, total = [], 0
     for name, text in _copybook_closure(cb, prog.copybooks):
         block = f"### {name}\n```cobol\n{text}\n```\n"
@@ -109,15 +110,20 @@ def build_prompt(cb: Codebase, prog: Program, package: str) -> str:
         cps.append("Not available in the codebase (vendor copybooks, infer the layout): "
                    + ", ".join(prog.missing_copybooks))
     known = ", ".join(f"{p.id}" for p in cb.programs)
-    return (PROMPT.replace("{kind_rules}", KIND_RULES[prog.kind])
+    prompt = PROMPT
+    if not inline:
+        prompt = prompt.replace(
+            "- Answer with ONE fenced ```java code block containing the complete file, and nothing else.",
+            f"- Write the complete file to out/{prog.cls}.java and make ./check.sh print CHECK OK.")
+    return (prompt.replace("{kind_rules}", KIND_RULES[prog.kind])
             .replace("{program_id}", prog.id).replace("{kind}", prog.kind)
             .replace("{features}", ", ".join(prog.features) or "none")
             .replace("{package}", package).replace("{cls}", prog.cls)
             .replace("{known_programs}", known).replace("{cics_api}", cics_api())
             .replace("{runtime_api}", runtime_api())
             .replace("{path}", str(Path(prog.path).relative_to(cb.root)))
-            .replace("{source}", _text(Path(prog.path)))
-            .replace("{copybooks}", "\n".join(cps) or "(none)"))
+            .replace("{source}", _text(Path(prog.path)) if inline else "(see the cobol/ directory)")
+            .replace("{copybooks}", ("\n".join(cps) or "(none)") if inline else "(see the copybooks/ directory)"))
 
 
 def extract_java(answer: str, package: str, cls: str) -> str:
@@ -212,6 +218,55 @@ def convert_program(cb: Codebase, prog: Program, out: Path, package: str, llm: C
     return res
 
 
+def agent_program(cb: Codebase, prog: Program, out: Path, package: str, llm: Claude,
+                  jar: Path, sandbox: str, log: Callable[[str, str], None],
+                  dds: dict[str, Path] | None = None, extra: str = "",
+                  res: Result | None = None) -> Result:
+    """OpenCode-style: a tool-using agent in an isolated workspace iterates until ./check.sh passes."""
+    from c2j import sandbox as sb  # noqa: PLC0415
+
+    res = res or Result(prog.id, prog.cls, prog.kind, sha=prog.sha)
+    t0 = time.time()
+    src_dir = out / "src/main/java" / package.replace(".", "/")
+    src_dir.mkdir(parents=True, exist_ok=True)
+    target = src_dir / f"{prog.cls}.java"
+    failed = out / ".c2j" / "work" / prog.id / f"{prog.cls}.java.failed"
+    existing = target if target.exists() else (failed if failed.exists() else None)
+    if dds is None:
+        from c2j.smoke import program_dds  # noqa: PLC0415
+
+        dds = program_dds(cb, prog.id, out / "data")
+    ws = out / ".c2j" / "sandbox" / prog.id
+    sb.make_workspace(cb, prog, ws, jar, package, build_prompt(cb, prog, package, inline=False),
+                      dds=dds, extra=extra, sandbox=sandbox, existing=existing)
+    log(prog.id, f"agent in {sandbox} sandbox")
+    ok, report = False, ""
+    for attempt in range(2):
+        try:
+            sb.run_agent(llm, ws)
+        except LLMError as e:
+            report = str(e)
+            log(prog.id, f"agent error: {report[:60]}")
+            continue
+        ok, report = sb.check(ws)  # never trust the agent's word: re-run the check ourselves
+        if ok:
+            break
+        log(prog.id, "agent check failed, retrying")
+    produced = ws / "out" / f"{prog.cls}.java"
+    res.rounds += 1
+    res.notes.append(f"agent ({sandbox} sandbox): {'CHECK OK' if ok else 'failed'}")
+    if ok and produced.exists():
+        code = produced.read_text()
+        target.write_text(code)
+        res.status, res.error, res.lines = "ok", "", code.count("\n")
+    else:
+        res.status = "failed"
+        res.error = _errors(report, 15)
+    res.seconds = round(res.seconds + time.time() - t0, 1)
+    log(prog.id, res.status)
+    return res
+
+
 # ----------------------------------------------------------------- project
 
 
@@ -261,7 +316,8 @@ def write_manifest(cb: Codebase, results: dict[str, Result], out: Path, package:
             continue
         for s in steps:
             dds = ";".join(f"{k}={v}" for k, v in s.dds.items())
-            lines.append(f"step\t{job}\t{s.step}\t{s.program}\t{s.parm}\t{dds}")
+            inl = ";".join(f"{k}={base64.b64encode(v.encode()).decode()}" for k, v in s.inline.items())
+            lines.append(f"step\t{job}\t{s.step}\t{s.program}\t{s.parm}\t{dds}\t{inl}")
     for t, p in cb.transids.items():
         lines.append(f"transid\t{t}\t{p}")
     res = out / "src/main/resources/c2j"
@@ -295,6 +351,16 @@ def write_report(cb: Codebase, results: dict[str, Result], out: Path, package: s
         for p in cb.programs)
     graph = "\n".join(f"- {p.id} → {', '.join(p.calls)}" for p in cb.programs if p.calls) or "- none"
     jobs = "\n".join(f"- {j}: " + " → ".join(s.program for s in st) for j, st in cb.jobs.items())
+    smoke_file = out / ".c2j" / "smoke.json"
+    smoke = ""
+    if smoke_file.exists():
+        smoke = "\n## Smoke test: JCL jobs run on the sample data\n\n| Job | rc | Result |\n|---|---|---|\n" + "\n".join(
+            f"| {r['job']} | {r['rc']} | {r['status']}{' in ' + ', '.join(r['crashed']) if r['crashed'] else ''} |"
+            for r in json.loads(smoke_file.read_text())) + "\n"
+    agents = [r for r in results.values() if any(n.startswith("agent") for n in r.notes)]
+    if agents:
+        smoke += "\n## Programs fixed by the sandboxed agent\n\n" + "\n".join(
+            f"- {r.program}: {'; '.join(r.notes)}" for r in agents) + "\n"
     (out / "CONVERSION_REPORT.md").write_text(f"""# {name}: COBOL → Java conversion report
 
 Source: `{cb.root}`
@@ -310,7 +376,7 @@ Programs converted and compiling: **{len(ok)}/{len(cb.programs)}**
 
 ## JCL jobs
 {jobs}
-""")
+{smoke}""")
     (out / "README.md").write_text(f"""# {name} (Java, converted from COBOL)
 
 Generated by `c2j convert`. Java 21, Maven, no external dependencies.
@@ -337,7 +403,9 @@ def seed_data(cb: Codebase, out: Path, data_dir: Path) -> list[str]:
     def squash(w: str) -> str:
         return re.sub(r"[AEIOU]", "", w)
 
-    def match(parts: set[str]):
+    def match(parts: set[str], dsn: str = ""):
+        if dsn in files:  # a file named exactly <DSN>.txt
+            return files[dsn]
         for stem, f in files.items():
             if stem in parts:
                 return f
@@ -352,11 +420,16 @@ def seed_data(cb: Codebase, out: Path, data_dir: Path) -> list[str]:
         for s in steps:
             for dsn in s.dds.values():
                 parts = set(re.split(r"[.]", dsn))
-                hit = match(parts)
+                hit = match(parts, dsn)
                 target = dest / f"{dsn}.txt"
                 if hit and not target.exists():
                     shutil.copy2(hit, target)
                     seeded.append(f"{dsn} <- {hit.name}")
+    for stem, f in files.items():  # CICS files / DD names given directly, e.g. USRSEC.txt
+        target = dest / f"{stem}.txt"
+        if re.fullmatch(r"[A-Z][A-Z0-9#@$]{0,7}", stem) and stem == f.stem and not target.exists():
+            shutil.copy2(f, target)
+            seeded.append(f"{stem} <- {f.name}")
     return seeded
 
 
@@ -380,13 +453,19 @@ def build_project(out: Path) -> tuple[bool, str]:
 
 def convert(cb: Codebase, out: Path, *, package: str, name: str, llm: Claude, jobs: int,
             max_repairs: int, only: list[str] | None, log: Callable[[str, str], None],
-            on_done: Callable[[Result], None]) -> dict[str, Result]:
+            on_done: Callable[[Result], None], mode: str = "fast", sandbox: str = "local",
+            escalate: bool = True) -> dict[str, Result]:
+    """mode fast: one-shot translation + compile-repair, failures escalate to the sandboxed agent.
+    mode agent: every program goes straight to the sandboxed agent."""
     out.mkdir(parents=True, exist_ok=True)
     state_file = out / ".c2j" / "results.json"
     previous = {}
     if state_file.exists():
         previous = {k: Result(**v) for k, v in json.loads(state_file.read_text()).items()}
     platform = build_platform(out)
+    from c2j.sandbox import platform_jar  # noqa: PLC0415
+
+    jar = platform_jar(platform, out / ".c2j" / "platform.jar")
     results: dict[str, Result] = {}
     todo = []
     for p in cb.programs:
@@ -406,8 +485,17 @@ def convert(cb: Codebase, out: Path, *, package: str, name: str, llm: Claude, jo
     # biggest first so the long ones start early
     todo.sort(key=lambda p: -p.lines)
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
-        futs = {pool.submit(convert_program, cb, p, out, package, llm, platform, max_repairs, log): p
-                for p in todo}
+        def one(p: Program) -> Result:
+            if mode == "agent":
+                return agent_program(cb, p, out, package, llm, jar, sandbox, log)
+            r = convert_program(cb, p, out, package, llm, platform, max_repairs, log)
+            if r.status != "ok" and escalate:
+                r = agent_program(cb, p, out, package, llm, jar, sandbox, log,
+                                  extra="\nA one-shot translation failed to compile; the best attempt is in "
+                                  "out/. Fix it (or rewrite it) until ./check.sh passes.\n", res=r)
+            return r
+
+        futs = {pool.submit(one, p): p for p in todo}
         for f in as_completed(futs):
             p = futs[f]
             try:
@@ -420,3 +508,37 @@ def convert(cb: Codebase, out: Path, *, package: str, name: str, llm: Claude, jo
             state_file.write_text(json.dumps({k: asdict(v) for k, v in results.items()}, indent=1))
     assemble(cb, results, out, package, name)
     return results
+
+
+def smoke_and_heal(cb: Codebase, out: Path, *, package: str, name: str, llm: Claude, jobs: int,
+                   sandbox: str, log: Callable[[str, str], None], rounds: int = 1):
+    """Run every JCL job on the seeded data; programs that crash with a Java exception go back to the
+    sandboxed agent, which must make them run on that same data. Then rebuild and re-test."""
+    from c2j import smoke  # noqa: PLC0415
+
+    state = out / ".c2j" / "results.json"
+    results = {k: Result(**v) for k, v in json.loads(state.read_text()).items()}
+    jar = out / ".c2j" / "platform.jar"
+    runs = []
+    for rnd in range(rounds + 1):
+        ok = {k for k, r in results.items() if r.status == "ok"}
+        runs = smoke.run_jobs(cb, out, package, ok)
+        crashed = sorted({p for r in runs for p in r.crashed})
+        if rnd == rounds or not crashed:
+            break
+        traces = {p: next(r.trace for r in runs if p in r.crashed) for p in crashed}
+        with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
+            futs = {pool.submit(
+                agent_program, cb, cb.program(p), out, package, llm, jar, sandbox, log,
+                smoke.program_dds(cb, p, out / "data"),
+                "\nThe current translation (in out/) compiles but CRASHES when its JCL job runs on the "
+                "sample data in data/. Stack trace:\n```\n" + traces[p] + "\n```\nFix the root cause "
+                "(keep COBOL semantics) until ./check.sh, which runs it on that data, passes.\n",
+                results[p]): p for p in crashed}
+            for f in as_completed(futs):
+                results[futs[f]] = f.result()
+        state.write_text(json.dumps({k: asdict(v) for k, v in results.items()}, indent=1))
+        assemble(cb, results, out, package, name)
+        build_project(out)
+    (out / ".c2j" / "smoke.json").write_text(json.dumps([asdict(r) for r in runs], indent=1))
+    return runs

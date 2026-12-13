@@ -9,7 +9,9 @@ from pathlib import Path
 
 PROGRAM_EXT = {".cbl", ".cob", ".cobol", ".ccp"}
 COPY_EXT = {".cpy", ".copy", ".cob_cpy", ""}
-JCL_EXT = {".jcl", ".prc", ".proc"}
+JCL_EXT = {".jcl"}
+PROC_EXT = {".prc", ".proc"}
+CTL_EXT = {".ctl", ".sysin", ".parm"}
 BMS_EXT = {".bms"}
 SKIP_DIRS = {".git", "node_modules", "target", "build", "out", ".venv"}
 
@@ -59,6 +61,9 @@ class Step:
     program: str
     parm: str
     dds: dict[str, str]
+    inline: dict[str, str] = field(default_factory=dict)  # DD * control cards (SYSIN, SYMNAMES)
+    members: dict[str, str] = field(default_factory=dict)  # DD -> PDS member (e.g. &CNTLLIB(REPROCT))
+    creates: list[str] = field(default_factory=list)  # DSNs with DISP=NEW/MOD
 
 
 @dataclass
@@ -95,7 +100,7 @@ def _walk(root: Path):
 
 def scan(root: Path) -> Codebase:
     root = root.resolve()
-    progs, copies, maps, jcls, csds = [], {}, {}, [], []
+    progs, copies, maps, jcls, csds, procs, ctls = [], {}, {}, [], [], [], {}
     for p in _walk(root):
         ext = p.suffix.lower()
         if ext in PROGRAM_EXT:
@@ -104,6 +109,10 @@ def scan(root: Path) -> Codebase:
             maps[p.stem.upper()] = str(p)
         elif ext in JCL_EXT:
             jcls.append(p)
+        elif ext in PROC_EXT:
+            procs.append(p)
+        elif ext in CTL_EXT:
+            ctls[p.stem.upper()] = _text(p)
         elif ext == ".csd":
             csds.append(p)
         elif ext in COPY_EXT and ext != "" or (ext == "" and "cpy" in str(p.parent).lower()):
@@ -140,9 +149,14 @@ def scan(root: Path) -> Codebase:
             id=m[1].upper().rstrip("."), path=str(p), lines=src.count("\n") + 1, kind=kind,
             sha=hashlib.sha256(src.encode("latin-1", "replace")).hexdigest()[:16],
             features=feats, copybooks=cps, calls=calls, files=files))
+    proc_steps = {p.stem.upper(): parse_jcl(_text(p), p.stem.upper()) for p in procs}
     jobs = {}
     for j in jcls:
-        for step in parse_jcl(_text(j), j.stem.upper()):
+        for step in expand_procs(parse_jcl(_text(j), j.stem.upper()), proc_steps):
+            for dd, member in step.members.items():
+                if member in ctls and dd not in step.inline:
+                    step.inline[dd] = "\n".join(
+                        ln for ln in ctls[member].splitlines() if not ln.lstrip().startswith("/*"))
             jobs.setdefault(step.job, []).append(step)
     in_jcl = {s.program for steps in jobs.values() for s in steps}
     in_jcl |= {w.upper() for steps in jobs.values() for s in steps for w in re.split(r"[,\s]", s.parm)}
@@ -163,22 +177,30 @@ def scan(root: Path) -> Codebase:
 
 
 def parse_jcl(text: str, default_job: str = "JOB") -> list[Step]:
-    """JOB / EXEC PGM= / DD DSN= (continuations joined). Utility steps are kept as-is."""
-    stmts, cur = [], ""
+    """JOB / EXEC PGM= / DD DSN= (continuations joined), inline DD * data, and DISP=NEW outputs."""
+    stmts: list[tuple[str, list[str]]] = []  # (statement, inline lines following it)
+    cur, inline_mode = "", False
     for line in text.splitlines():
-        if line.startswith("//*") or not line.startswith("//"):
+        if inline_mode:
+            if line.startswith("//") or line.startswith("/*"):
+                inline_mode = False
+            else:
+                stmts[-1][1].append(line[:72].rstrip())
+                continue
+        if line.startswith("//*") or line.startswith("/*") or not line.startswith("//"):
             continue
         body = line[2:72].rstrip()
-        if cur and (body.startswith(" ") and not re.match(r"\s*\S+\s+(EXEC|DD|JOB)\b", body) or cur.rstrip().endswith(",")):
+        if cur and (body.startswith(" ") and not re.match(r"\s*\S+\s+(EXEC|DD|JOB)\b", body)
+                    or cur.rstrip().endswith(",")):
             cur += " " + body.strip()
+            stmts[-1] = (cur, stmts[-1][1])
         else:
-            if cur:
-                stmts.append(cur)
             cur = body
-    if cur:
-        stmts.append(cur)
+            stmts.append((cur, []))
+        if re.search(r"\bDD\s+(\*|DATA)(\s|,|$)", cur):
+            inline_mode = True
     job, steps, step = "", [], None
-    for s in stmts:
+    for s, data in stmts:
         m = re.match(r"(\S*)\s+(JOB|EXEC|DD)\b\s*(.*)", s)
         if not m:
             continue
@@ -193,7 +215,37 @@ def parse_jcl(text: str, default_job: str = "JOB") -> list[Step]:
                         (parm[1] or parm[2]) if parm else "", {})
             steps.append(step)
         elif verb == "DD" and step is not None and name:
+            if data:
+                step.inline[name] = "\n".join(data)
+            mem = re.search(r"\bDSN=[&A-Z0-9.$#@]+\(([A-Z$#@][A-Z0-9$#@]*)\)", rest, re.I)
+            if mem:
+                step.members[name] = mem[1].upper()
             dsn = re.search(r"\bDSN(?:AME)?=([A-Z0-9.$#@()+-]+)", rest, re.I)
             if dsn:
-                step.dds[name] = re.sub(r"\(.*\)", "", dsn[1]).upper()
+                d = re.sub(r"\(.*\)", "", dsn[1]).upper()
+                step.dds[name] = d
+                if re.search(r"DISP=\(?\s*(NEW|MOD)", rest, re.I):
+                    step.creates.append(d)
     return steps
+
+
+def expand_procs(steps: list[Step], procs: dict[str, list[Step]]) -> list[Step]:
+    """EXEC PROC=NAME (or EXEC NAME) -> the procedure's steps, with PROCSTEP.DD overrides applied."""
+    out = []
+    for st in steps:
+        name = st.program[5:] if st.program.startswith("PROC=") else st.program
+        if name not in procs:
+            out.append(st)
+            continue
+        for ps in procs[name]:
+            dds = dict(ps.dds)
+            creates = list(ps.creates)
+            for dd, dsn in st.dds.items():
+                pstep, _, ddname = dd.rpartition(".")
+                if pstep in ("", ps.step):
+                    dds[ddname] = dsn
+                    if dsn in st.creates:
+                        creates.append(dsn)
+            out.append(Step(st.job, f"{st.step}.{ps.step}", ps.program, ps.parm, dds,
+                            inline=dict(ps.inline), members=dict(ps.members), creates=creates))
+    return out

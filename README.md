@@ -15,11 +15,55 @@ export ANTHROPIC_API_KEY=sk-...           # or be logged in to the `claude` CLI
 
 c2j scan    ../spike/carddemo                                   # inventory: programs, kinds, calls, files, jobs
 c2j convert ../spike/carddemo -o ../examples/carddemo-java \
-            --data ../spike/carddemo/app/data/ASCII             # convert everything, build target/app.jar
+            --data ../spike/carddemo/app/data/ASCII \
+            --data ../examples/carddemo-java/sample-data        # convert, build, run every JCL job
 c2j run ../examples/carddemo-java list                          # programs and JCL jobs in the Java app
 c2j run ../examples/carddemo-java job READCARD                  # run a converted JCL job
 c2j run ../examples/carddemo-java cics COSGN00C                 # run a converted CICS screen on the console
 ```
+
+## Agent sandbox (OpenCode-style) and Docker
+
+`--mode agent` gives every program its own isolated workspace. The workspace holds the COBOL, the copybooks it uses, the platform jar, sample data and a `check.sh`. A tool-using Claude agent works inside it:
+- it reads the files, writes `out/<Class>.java` and runs `./check.sh`
+- the check compiles the Java and then runs it on the sample data
+- the agent iterates until the check prints `CHECK OK`
+
+The agent may only edit files in its workspace and run `./check.sh`. c2j then runs the check again itself before accepting the result.
+
+With `--sandbox docker`, `check.sh` runs inside a throwaway container. The container has no network and only the workspace mounted, so generated code never runs on the host:
+
+```sh
+docker build -t c2j c2j/                         # JDK 21 + Maven + Python + claude CLI + c2j
+c2j convert <repo> -o <out> --mode agent --sandbox docker --data <data>
+docker run --rm -e ANTHROPIC_API_KEY -v "$PWD":/work c2j convert /work/cobol -o /work/java   # c2j itself in a container
+```
+
+In the default `--mode fast`, programs are translated in one shot. Only the ones that still fail after the compile-repair rounds escalate to the sandboxed agent.
+
+## Robust end to end: smoke test and self-healing
+
+After the build, c2j runs the converted application as a batch cycle on the seeded data:
+- every JCL job runs, in dependency order
+- jobs that abended get a second pass, in case a later job produced their input
+
+If a program crashes with a Java exception, it goes back to the sandboxed agent with the stack trace and the same data. The agent must make it run, and then the project is rebuilt.
+
+The platform also implements the z/OS utilities CardDemo's JCL uses, so jobs run whole:
+- IEFBR14
+- IDCAMS: DELETE, DEFINE, REPRO
+- SORT: FIELDS, INCLUDE/OMIT COND, OUTREC, SYMNAMES
+- IEBGENER
+
+It also expands JCL procedures and resolves `&CNTLLIB(member)` control cards. A step's inline SYSIN is passed to the program as stdin, so COBOL `ACCEPT` reads it.
+
+On AWS CardDemo, all 11 JCL jobs that contain converted programs run end to end:
+- READACCT, READCARD, READCUST, READXREF
+- INTCALC, POSTTRAN
+- CBEXPORT, CBIMPORT
+- CREASTMT: SORT → IDCAMS → statements
+- TRANREPT: REPROC → SORT → report
+- WAITSTEP
 
 ## What `convert` does
 
@@ -48,6 +92,9 @@ c2j run ../examples/carddemo-java cics COSGN00C                 # run a converte
 | `--only` | all | comma-separated program ids |
 | `--data` | none | sample data files; copied to `data/<DSN>.txt` for JCL datasets whose name contains the file name |
 | `--package`, `--name` | from repo name | Java package and artifact |
+| `--mode` | `fast` | `fast`: one-shot, plus repair, plus escalation to the agent. `agent`: the sandboxed agent for every program |
+| `--sandbox` | `local` | `docker`: the agent's compile and run checks execute in a throwaway container with no network |
+| `--no-smoke` | off | skip running the JCL jobs after the build |
 
 Provider: if `ANTHROPIC_API_KEY` is set, c2j calls the Anthropic Messages API directly. Otherwise it uses the logged-in `claude` CLI.
 

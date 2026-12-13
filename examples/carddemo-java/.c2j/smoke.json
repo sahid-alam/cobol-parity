@@ -1,0 +1,90 @@
+[
+ {
+  "job": "CBEXPORT",
+  "rc": 0,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": "CBEXPORT: Accounts Exported: 000000050\nCBEXPORT: XRefs Exported: 000000050\nCBEXPORT: Transactions Exported: 000000262\nCBEXPORT: Cards Exported: 000000050\nCBEXPORT: Total Records Exported: 000000462\n== step STEP02 rc=0"
+ },
+ {
+  "job": "CBIMPORT",
+  "rc": 0,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": "CBIMPORT: XRefs Imported: 000000000\nCBIMPORT: Transactions Imported: 000000000\nCBIMPORT: Cards Imported: 000000000\nCBIMPORT: Errors Written: 000000000\nCBIMPORT: Unknown Record Types: 000000000\n== step STEP01 rc=0"
+ },
+ {
+  "job": "CREASTMT",
+  "rc": 0,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": ": TRNXFILE -- valid UCB\n: XREFFILE -- valid UCB\n: CUSTFILE -- valid UCB\n: ACCTFILE -- valid UCB\n:          -- null  UCB\n== step STEP040 rc=0"
+ },
+ {
+  "job": "INTCALC",
+  "rc": 0,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": "TRY WITH DEFAULT GROUP CODE\n000000000500100010000000000{0000000000000000000000\nDISCLOSURE GROUP RECORD MISSING\nTRY WITH DEFAULT GROUP CODE\nEND OF EXECUTION OF PROGRAM CBACT04C\n== step STEP15 rc=0"
+ },
+ {
+  "job": "POSTTRAN",
+  "rc": 4,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": "TCATBAL record not found for key : 00000000009030001.. Creating.\nTCATBAL record not found for key : 00000000023030001.. Creating.\nTRANSACTIONS PROCESSED :000000300\nTRANSACTIONS REJECTED  :000000038\nEND OF EXECUTION OF PROGRAM CBTRN02C\n== step STEP15 rc=4"
+ },
+ {
+  "job": "READACCT",
+  "rc": 0,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": "-------------------------------------------------\nVBRC-REC1:00000000050Y\nVBRC-REC2:000000000500000001945870000006169002023\n00000000050Y00000019458700000061690{00000045870{2011-04-222023-03-092023-03-0900000015017500000000478xA000000000                                                                                                                                                                                            \nEND OF EXECUTION OF PROGRAM CBACT01C\n== step STEP05 rc=0"
+ },
+ {
+  "job": "READCARD",
+  "rc": 0,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": "934910747586921400000000017218Sigrid Mann                                       2025-03-01Y                                                           \n950173372142989300000000009725Melvin Ondricka                                   2024-12-27Y                                                           \n968029415460369700000000001045Immanuel Kessler                                  2025-05-20Y                                                           \n980558340899658800000000040908Davon Emmerich                                    2023-10-27Y                                                           \nEND OF EXECUTION OF PROGRAM CBACT02C\n== step STEP05 rc=0"
+ },
+ {
+  "job": "READCUST",
+  "rc": 0,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": "000000049Immanuel                 Ellie                    Bednar                   5423 Esther Locks                                 Apt. 142                                          Langoshstad                                       GAUSA12288-3495(843)095-2553  (615)988-9038  813044111000000000004244959812000-01-050058726120Y148                                                                                                                                                                        \n000000049Immanuel                 Ellie                    Bednar                   5423 Esther Locks                                 Apt. 142                                          Langoshstad                                       GAUSA12288-3495(843)095-2553  (615)988-9038  813044111000000000004244959812000-01-050058726120Y148                                                                                                                                                                        \n000000050Aniya                    Alba                     Von                      1588 Nienow Cape                                  Suite 187                                         New Aricchester                                   ORUSA04257     (325)301-0827  (493)985-9283  931248469000000000000303878241960-12-010074883577Y623                                                                                                                                                                        \n000000050Aniya                    Alba                     Von                      1588 Nienow Cape                                  Suite 187                                         New Aricchester                                   ORUSA04257     (325)301-0827  (493)985-9283  931248469000000000000303878241960-12-010074883577Y623                                                                                                                                                                        \nEND OF EXECUTION OF PROGRAM CBCUS01C\n== step STEP05 rc=0"
+ },
+ {
+  "job": "READXREF",
+  "rc": 0,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": "968029415460369700000000100000000001              \n968029415460369700000000100000000001              \n980558340899658800000004000000000040              \n980558340899658800000004000000000040              \nEND OF EXECUTION OF PROGRAM CBACT03C\n== step STEP05 rc=0"
+ },
+ {
+  "job": "TRANREPT",
+  "rc": 0,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": "== step STEP05R rc=0\n== TRANREPT step STEP10R : CBTRN03C\nSTART OF EXECUTION OF PROGRAM CBTRN03C\nReporting from 2022-01-01 to 2026-12-31\nEND OF EXECUTION OF PROGRAM CBTRN03C\n== step STEP10R rc=0"
+ },
+ {
+  "job": "WAITSTEP",
+  "rc": 0,
+  "status": "ok",
+  "crashed": [],
+  "trace": "",
+  "tail": "== WAITSTEP step WAIT : COBSWAIT\n== step WAIT rc=0"
+ }
+]
