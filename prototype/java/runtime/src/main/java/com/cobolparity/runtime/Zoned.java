@@ -23,7 +23,7 @@ public final class Zoned {
    * @throws IllegalArgumentException on any byte that is not a digit, or not a sign digit in the
    *     last position of a signed field
    */
-  public static BigDecimal get(byte[] buf, int off, int len, int scale, boolean signed) {
+  public static BigDecimal decode(byte[] buf, int off, int len, int scale, boolean signed) {
     boolean negative = isNegative(buf, off, len, signed);
     BigInteger magnitude = magnitude(buf, off, len);
     return new BigDecimal(negative ? magnitude.negate() : magnitude, scale);
@@ -31,7 +31,7 @@ public final class Zoned {
 
   /**
    * Whether the field's sign is negative ({@code 'p'..'y'} in the last byte), including a negative
-   * zero. Validates the field like {@link #get}.
+   * zero. Validates the field like {@link #decode}.
    */
   public static boolean isNegative(byte[] buf, int off, int len, boolean signed) {
     if (len < 1) {
@@ -54,10 +54,10 @@ public final class Zoned {
 
   /**
    * Store an arithmetic result (COMPUTE, ADD, SUBTRACT, MOVE of a computed value) without ROUNDED.
-   * Same as {@code put(..., false)}.
+   * Same as {@code encode(..., false)}.
    */
-  public static void put(byte[] buf, int off, int len, int scale, boolean signed, BigDecimal v) {
-    put(buf, off, len, scale, signed, v, false);
+  public static void encode(byte[] buf, int off, int len, int scale, boolean signed, BigDecimal v) {
+    encode(buf, off, len, scale, signed, v, false);
   }
 
   /**
@@ -68,7 +68,7 @@ public final class Zoned {
    * in S9(3)V9 is {@code 000p}). An unsigned field gets the magnitude. Callers handle ON SIZE ERROR
    * with {@link Num#sizeError} before calling this.
    */
-  public static void put(
+  public static void encode(
       byte[] buf, int off, int len, int scale, boolean signed, BigDecimal v, boolean rounded) {
     BigInteger unscaled =
         v.setScale(scale, rounded ? RoundingMode.HALF_UP : RoundingMode.DOWN).unscaledValue();

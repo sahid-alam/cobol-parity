@@ -49,7 +49,7 @@ class ArithProbeTest {
     BigDecimal b = decode(f[3], 2);
     BigDecimal c = decode(f[4], 0);
     byte[] t = bytes(f[5]);
-    BigDecimal tv = Zoned.get(t, 0, t.length, 2, true);
+    BigDecimal tv = Zoned.decode(t, 0, t.length, 2, true);
 
     StringBuilder expected = new StringBuilder(String.join(" ", List.of(f).subList(0, 7)));
     for (Target target : TARGETS) {
@@ -57,7 +57,7 @@ class ArithProbeTest {
       // leaves in place.
       byte[] field = new byte[target.length()];
       Zoned.move(t, 0, t.length, 2, true, field, 0, field.length, target.scale(), target.signed());
-      BigDecimal before = Zoned.get(field, 0, field.length, target.scale(), target.signed());
+      BigDecimal before = Zoned.decode(field, 0, field.length, target.scale(), target.signed());
       int dmax = 2; // largest scale among receiving fields and non-divisor operands
       BigDecimal v =
           switch (op) {
@@ -76,10 +76,10 @@ class ArithProbeTest {
       boolean overflow =
           target.onSize() && Num.sizeError(v, target.intDigits(), target.scale(), target.rounded());
       if (!overflow) {
-        Zoned.put(field, 0, field.length, target.scale(), target.signed(), v, target.rounded());
+        Zoned.encode(field, 0, field.length, target.scale(), target.signed(), v, target.rounded());
         BigDecimal fit =
             Num.fit(v, target.intDigits(), target.scale(), target.signed(), target.rounded());
-        assertEquals(fit, Zoned.get(field, 0, field.length, target.scale(), target.signed()));
+        assertEquals(fit, Zoned.decode(field, 0, field.length, target.scale(), target.signed()));
       }
       expected.append(" ");
       if (target.onSize()) {
@@ -96,6 +96,6 @@ class ArithProbeTest {
 
   private static BigDecimal decode(String s, int scale) {
     byte[] b = bytes(s);
-    return Zoned.get(b, 0, b.length, scale, true);
+    return Zoned.decode(b, 0, b.length, scale, true);
   }
 }

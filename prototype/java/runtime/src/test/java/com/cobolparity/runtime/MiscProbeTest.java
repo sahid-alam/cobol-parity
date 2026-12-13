@@ -22,6 +22,7 @@ class MiscProbeTest {
     displayFormats();
     zonedMoves();
     alphaAndString();
+    osvsAlignment();
 
     Map<String, String> golden = new TreeMap<>();
     for (String line : Golden.lines("misc.golden")) {
@@ -121,6 +122,26 @@ class MiscProbeTest {
     put("SS6", string(5, "ABCDE", "F"));
   }
 
+  /** Intermediate truncation scales other than 2 (see the Num class comment). */
+  private void osvsAlignment() {
+    BigDecimal a = new BigDecimal("1.00");
+    BigDecimal b = new BigDecimal("1.00");
+    BigDecimal c3 = new BigDecimal("3");
+    BigDecimal c = new BigDecimal("7000");
+    // A / C3 * C3 into V9999: dmax = 4
+    put("MD1", computed(9, 4, true, Num.align(Num.div(a, c3), 4).multiply(c3)));
+    // (A * B) / C * C into V999: alignment max(dmax 3, 4 - 0) = 4
+    put("MD2", computed(9, 3, true, Num.align(Num.div(a.multiply(b), c), 4).multiply(c)));
+    // A / C * C into V999: alignment max(dmax 3, 2 - 0) = 3
+    put("MD3", computed(9, 3, true, Num.align(Num.div(a, c), 3).multiply(c)));
+  }
+
+  private static byte[] computed(int intDigits, int scale, boolean signed, BigDecimal v) {
+    byte[] b = new byte[intDigits + scale];
+    Zoned.encode(b, 0, b.length, scale, signed, v);
+    return b;
+  }
+
   /** STRING into a field of 'x' bytes; payload is the field then the ON OVERFLOW flag. */
   private static String string(int len, String... parts) {
     byte[] target = "x".repeat(len).getBytes(StandardCharsets.ISO_8859_1);
@@ -139,7 +160,7 @@ class MiscProbeTest {
   private static byte[] computed(
       int intDigits, int scale, boolean signed, String literal, boolean rounded) {
     byte[] b = new byte[intDigits + scale];
-    Zoned.put(b, 0, b.length, scale, signed, new BigDecimal(literal), rounded);
+    Zoned.encode(b, 0, b.length, scale, signed, new BigDecimal(literal), rounded);
     return b;
   }
 

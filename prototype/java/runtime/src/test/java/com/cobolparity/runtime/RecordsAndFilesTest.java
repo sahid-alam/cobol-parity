@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -47,6 +49,47 @@ class RecordsAndFilesTest {
     assertEquals(2345, r.getUnsigned(14, 4));
     assertEquals(0, r.bytes()[19]);
     assertThrows(IllegalArgumentException.class, () -> r.getUnsigned(0, 19));
+  }
+
+  @Test
+  void zonedMoveKeepsNegativeZeroWhereDecodeEncodeLosesIt() {
+    Record src = new Record(11);
+    src.putAlpha(0, 11, "0000000000p"); // -1000000000.00 after high-order truncation
+    Record viaMove = new Record(11);
+    viaMove.moveZoned(0, 11, 2, true, src, 0, 11, 2, true);
+    assertEquals("0000000000p", viaMove.getAlpha(0, 11)); // GnuCOBOL MOVE (misc probe MZ8)
+    Record viaValue = new Record(11);
+    viaValue.putZoned(0, 11, 2, true, src.getZoned(0, 11, 2, true));
+    assertEquals("00000000000", viaValue.getAlpha(0, 11)); // the value alone has no sign
+  }
+
+  @Test
+  void putAlphaBytesAndLength() {
+    Record r = new Record(6);
+    assertEquals(6, r.length());
+    r.putAlpha(1, 4, new byte[] {0, (byte) 0xE9});
+    assertArrayEquals(new byte[] {0, 0, (byte) 0xE9, ' ', ' ', 0}, r.bytes());
+  }
+
+  @Test
+  void displayLineWritesRawBytesAndOneNewline() {
+    ByteArrayOutputStream sink = new ByteArrayOutputStream();
+    PrintStream out = new PrintStream(sink, false, StandardCharsets.UTF_8);
+    Record group = new Record(2);
+    group.bytes()[1] = (byte) 0xE9;
+    Display.line(out, "A:", group, new byte[] {'z'});
+    Display.line(out);
+    assertArrayEquals(new byte[] {'A', ':', 0, (byte) 0xE9, 'z', '\n', '\n'}, sink.toByteArray());
+
+    PrintStream saved = System.out;
+    ByteArrayOutputStream stdout = new ByteArrayOutputStream();
+    try {
+      System.setOut(new PrintStream(stdout, false, StandardCharsets.UTF_8));
+      Display.line("END OF EXECUTION OF PROGRAM CBACT04C");
+    } finally {
+      System.setOut(saved);
+    }
+    assertEquals("END OF EXECUTION OF PROGRAM CBACT04C\n", s(stdout.toByteArray()));
   }
 
   @Test

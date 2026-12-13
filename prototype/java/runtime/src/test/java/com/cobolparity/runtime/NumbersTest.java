@@ -27,7 +27,7 @@ class NumbersTest {
   @Test
   void contractFacts() {
     byte[] f = new byte[6];
-    Zoned.put(f, 0, 6, 2, true, d("-12.34"));
+    Zoned.encode(f, 0, 6, 2, true, d("-12.34"));
     assertEquals("00123t", Alpha.get(f, 0, 6)); // fact 1
     assertEquals(d("19.53"), Num.fit(d("19.536"), 9, 2, true, false)); // fact 3
     assertEquals(d("-24.69"), Num.fit(d("-24.6912"), 9, 2, true, false));
@@ -77,7 +77,7 @@ class NumbersTest {
   @Test
   void negativeZeroReadsAsZeroButKeepsItsSign() {
     byte[] f = b("000p");
-    assertEquals(d("0.0"), Zoned.get(f, 0, 4, 1, true));
+    assertEquals(d("0.0"), Zoned.decode(f, 0, 4, 1, true));
     assertTrue(Zoned.isNegative(f, 0, 4, true));
     assertEquals("0000-", Display.zoned(f, 0, 4, true));
   }
@@ -85,7 +85,7 @@ class NumbersTest {
   @Test
   void putIgnoresSignWhenTheScaledValueIsZero() {
     byte[] f = new byte[4];
-    Zoned.put(f, 0, 4, 1, true, d("-0.04"));
+    Zoned.encode(f, 0, 4, 1, true, d("-0.04"));
     assertEquals("0000", Alpha.get(f, 0, 4));
   }
 
@@ -93,22 +93,22 @@ class NumbersTest {
   @ValueSource(strings = {"0012{", "0012A", "0012I", "0012}", "0012J", "0012R", "0012 ", "00 12"})
   void rejectsEbcdicOverpunchAndNonDigits(String text) {
     IllegalArgumentException e =
-        assertThrows(IllegalArgumentException.class, () -> Zoned.get(b(text), 0, 5, 0, true));
+        assertThrows(IllegalArgumentException.class, () -> Zoned.decode(b(text), 0, 5, 0, true));
     assertTrue(e.getMessage().contains("invalid zoned decimal"), e.getMessage());
   }
 
   @Test
   void rejectsLowValuesSignInUnsignedAndSignNotLast() {
-    assertThrows(IllegalArgumentException.class, () -> Zoned.get(new byte[3], 0, 3, 0, false));
-    assertThrows(IllegalArgumentException.class, () -> Zoned.get(b("12t"), 0, 3, 0, false));
-    assertThrows(IllegalArgumentException.class, () -> Zoned.get(b("1t3"), 0, 3, 0, true));
-    assertThrows(IllegalArgumentException.class, () -> Zoned.get(b("123"), 0, 0, 0, true));
+    assertThrows(IllegalArgumentException.class, () -> Zoned.decode(new byte[3], 0, 3, 0, false));
+    assertThrows(IllegalArgumentException.class, () -> Zoned.decode(b("12t"), 0, 3, 0, false));
+    assertThrows(IllegalArgumentException.class, () -> Zoned.decode(b("1t3"), 0, 3, 0, true));
+    assertThrows(IllegalArgumentException.class, () -> Zoned.decode(b("123"), 0, 0, 0, true));
   }
 
   @Test
   void decodesAtAnOffset() {
     byte[] rec = b("xx0000001953vyy");
-    assertEquals(d("-1953.6"), Zoned.get(rec, 2, 11, 1, true));
+    assertEquals(d("-1953.6"), Zoned.decode(rec, 2, 11, 1, true));
   }
 
   @Test

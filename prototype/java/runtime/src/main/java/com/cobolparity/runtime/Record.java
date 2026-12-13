@@ -70,19 +70,43 @@ public final class Record {
     Alpha.move(data, off, len, src);
   }
 
-  /** Zoned field value, see {@link Zoned#get}. */
+  /** Zoned field value, see {@link Zoned#decode}. */
   public BigDecimal getZoned(int off, int len, int scale, boolean signed) {
-    return Zoned.get(data, off, len, scale, signed);
+    return Zoned.decode(data, off, len, scale, signed);
   }
 
-  /** Store an arithmetic result without ROUNDED, see {@link Zoned#put}. */
+  /**
+   * Store an arithmetic result without ROUNDED, see {@link Zoned#encode}. Not a MOVE: for {@code
+   * MOVE field-a TO field-b} use {@link #moveZoned}, which keeps a negative zero's sign.
+   */
   public void putZoned(int off, int len, int scale, boolean signed, BigDecimal v) {
-    Zoned.put(data, off, len, scale, signed, v, false);
+    Zoned.encode(data, off, len, scale, signed, v, false);
   }
 
-  /** Store an arithmetic result, see {@link Zoned#put}. */
+  /**
+   * Store an arithmetic result, see {@link Zoned#encode}. Not a MOVE: see {@link #putZoned(int,
+   * int, int, boolean, BigDecimal)}.
+   */
   public void putZoned(int off, int len, int scale, boolean signed, BigDecimal v, boolean rounded) {
-    Zoned.put(data, off, len, scale, signed, v, rounded);
+    Zoned.encode(data, off, len, scale, signed, v, rounded);
+  }
+
+  /**
+   * {@code MOVE src-field TO field} between zoned fields, see {@link Zoned#move(byte[], int, int,
+   * int, boolean, byte[], int, int, int, boolean)}. Unlike {@code putZoned(getZoned(...))} it
+   * copies the source sign even for a negative zero ({@code 0000000000p}), as GnuCOBOL does.
+   */
+  public void moveZoned(
+      int off,
+      int len,
+      int scale,
+      boolean signed,
+      Record src,
+      int srcOff,
+      int srcLen,
+      int srcScale,
+      boolean srcSigned) {
+    Zoned.move(src.data, srcOff, srcLen, srcScale, srcSigned, data, off, len, scale, signed);
   }
 
   /**
@@ -94,7 +118,7 @@ public final class Record {
     if (len > 18) {
       throw new IllegalArgumentException("PIC 9(" + len + ") does not fit a long");
     }
-    return Zoned.get(data, off, len, 0, false).longValueExact();
+    return Zoned.decode(data, off, len, 0, false).longValueExact();
   }
 
   /**
@@ -102,6 +126,6 @@ public final class Record {
    * high-order digits are dropped (999999 + 1 in PIC 9(6) is 000000) and the sign is lost.
    */
   public void putUnsigned(int off, int len, long v) {
-    Zoned.put(data, off, len, 0, false, BigDecimal.valueOf(v));
+    Zoned.encode(data, off, len, 0, false, BigDecimal.valueOf(v));
   }
 }

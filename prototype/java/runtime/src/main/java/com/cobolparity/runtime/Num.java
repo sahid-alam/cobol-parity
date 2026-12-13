@@ -8,7 +8,7 @@ import java.math.RoundingMode;
  * COBOL numeric store and arithmetic semantics, as GnuCOBOL 3.2 implements them with {@code cobc
  * -std=ibm}.
  *
- * <p>Operands must carry their COBOL scale: a field value read with {@link Zoned#get} has the
+ * <p>Operands must carry their COBOL scale: a field value read with {@link Zoned#decode} has the
  * field's declared scale, and a literal is {@code new BigDecimal("1200")} (scale 0) or {@code new
  * BigDecimal("1.50")} (scale 2). {@link BigDecimal#add}, {@link BigDecimal#subtract} and {@link
  * BigDecimal#multiply} then behave exactly like GnuCOBOL's {@code cob_decimal} operations; division
@@ -20,18 +20,24 @@ import java.math.RoundingMode;
  * truncated as soon as cobc loads another operand, unless that operand is a numeric literal written
  * directly as the right operand of an operator; it is also truncated when it becomes the right
  * operand of the next operation. The final result is never truncated (see {@code decimal_compute}
- * and {@code decimal_expand} in cobc/typeck.c). Verified by the probe:
+ * and {@code decimal_expand} in cobc/typeck.c).
+ *
+ * <p>For a division the alignment scale is {@code max(dmax, scale(x) - scale(y))}; for a
+ * multiplication it is the sum of the operand scales (which makes the alignment a no-op). Shapes
+ * verified against GnuCOBOL 3.2 by the probes (A, B scale 2; C scale 0):
  *
  * <ul>
  *   <li>{@code (A * B) / 1200}: the product is exact and the quotient is the final result, so no
  *       truncation: {@code div(a.multiply(b), new BigDecimal("1200"))}.
- *   <li>{@code A / C * C} (C a data item): {@code align(div(a, c), dmax).multiply(c)}.
+ *   <li>{@code A / C * C} (C a data item): {@code align(div(a, c), dmax).multiply(c)}, with dmax 2,
+ *       3 and 4.
+ *   <li>{@code (A * B) / C * C} into V999: {@code align(div(a.multiply(b), c), 4).multiply(c)}.
  *   <li>{@code A / B * 2} (integer literal): no truncation: {@code div(a, b).multiply(TWO)}.
  *   <li>{@code 2 * (A / B)}: {@code TWO.multiply(align(div(a, b), dmax))}.
  * </ul>
  *
- * <p>For a division the alignment scale is {@code max(dmax, scale(x) - scale(y))}; for a
- * multiplication it is the sum of the operand scales (which makes the alignment a no-op).
+ * Other shapes (exponentiation, nested parentheses, decimal literals) follow from the cobc source
+ * but are not probed; add a probe case before relying on one.
  */
 public final class Num {
   /** GnuCOBOL's {@code COB_MAX_DIGITS}: extra decimals kept by a division. */
@@ -50,7 +56,7 @@ public final class Num {
    *
    * <p>The result loses one detail that the stored bytes keep: GnuCOBOL takes the sign before the
    * high-order truncation, so -1000 stored in S9(3)V9 is a <em>negative</em> zero ({@code 000p}).
-   * Use {@link Zoned#put} to write a field.
+   * Use {@link Zoned#encode} to write a field.
    *
    * @param v value to store
    * @param intDigits digits before the implied decimal point (PIC S9(9)V99: 9)

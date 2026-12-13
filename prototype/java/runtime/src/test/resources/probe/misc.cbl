@@ -49,6 +49,14 @@
        01 T10        PIC X(10) VALUE ALL 'x'.
        01 T5         PIC X(5)  VALUE ALL 'x'.
        01 OVF        PIC X.
+       01 OA         PIC S9(9)V99 VALUE 1.
+       01 OB         PIC S9(4)V99 VALUE 1.
+       01 OC3        PIC S9(5) VALUE 3.
+       01 OC         PIC S9(5) VALUE 7000.
+       01 G-R3.
+          05 Z3      PIC S9(9)V999.
+       01 G-R4.
+          05 Z4      PIC S9(9)V9999.
        PROCEDURE DIVISION.
       *> DISPLAY of elementary numeric DISPLAY items
            MOVE -19.53 TO S92
@@ -172,4 +180,14 @@
                ON OVERFLOW MOVE 'Y' TO OVF
            END-STRING
            DISPLAY 'SS6:' T5 OVF
+      *> ARITHMETIC-OSVS intermediate alignment at other scales
+      *> MD1: dmax 4 (target) -> 1/3 kept as 0.3333
+           COMPUTE Z4 = OA / OC3 * OC3
+           DISPLAY 'MD1:' G-R4
+      *> MD2: (A*B) has scale 4 > dmax 3 -> quotient kept to 4 decimals
+           COMPUTE Z3 = (OA * OB) / OC * OC
+           DISPLAY 'MD2:' G-R3
+      *> MD3: dmax 3 (target) -> 1/7000 kept as 0.000
+           COMPUTE Z3 = OA / OC * OC
+           DISPLAY 'MD3:' G-R3
            STOP RUN.
