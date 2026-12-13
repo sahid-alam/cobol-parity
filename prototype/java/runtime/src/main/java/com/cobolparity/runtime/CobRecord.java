@@ -6,8 +6,8 @@ import java.util.Arrays;
 /**
  * A fixed-length record buffer (an 01 level item) with typed field access by offset.
  *
- * <p>A new record is all low-values (0x00), like WORKING-STORAGE without VALUE under GnuCOBOL (fact
- * 5). Field methods take the field's offset and length in bytes, as in the copybook layout.
+ * <p>A new record is all low-values (0x00), like WORKING-STORAGE without VALUE under GnuCOBOL.
+ * Field methods take the field's offset and length in bytes, as in the copybook layout.
  */
 public final class CobRecord {
   private final byte[] data;

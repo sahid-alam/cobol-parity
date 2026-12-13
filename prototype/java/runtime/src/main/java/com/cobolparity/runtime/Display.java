@@ -11,11 +11,11 @@ import java.nio.charset.StandardCharsets;
  * <ul>
  *   <li>Alphanumeric items and groups: their raw bytes, unchanged (low-values included).
  *   <li>Unsigned zoned items: their digit bytes. Signed zoned items: the digits without decimal
- *       point, then a trailing {@code +} or {@code -} (S9(9)V99 -19.53 shows {@code 00000001953-});
+ *       point, then a trailing {@code +} or {@code -} (S9(9)V99 -12.34 shows {@code 00000001234-});
  *       see {@link #zoned}.
  *   <li>Binary (COMP/BINARY) items: a leading sign when signed, then the value zero-padded to the
- *       digits that the storage size can hold: 5 for 2 bytes, 10 for 4, 20 for 8 (S9(9) COMP 999
- *       shows {@code +0000000999}); see {@link #binary}.
+ *       digits that the storage size can hold: 5 for 2 bytes, 10 for 4, 20 for 8 (S9(9) COMP 42
+ *       shows {@code +0000000042}); see {@link #binary}.
  * </ul>
  *
  * Each DISPLAY statement ends with a single {@code \n}.
