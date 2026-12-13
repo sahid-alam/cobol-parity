@@ -23,3 +23,4 @@ c2j/.venv/
 **/.c2j/work/
 **/.c2j/platform-classes/
 examples/*/data/
+**/.c2j/sandbox/
