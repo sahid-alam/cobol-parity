@@ -10,7 +10,9 @@ import argparse
 import importlib
 import json
 import time
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 from rich.console import Console
 from rich.text import Text
@@ -39,11 +41,22 @@ def api(module: str, name: str):
     return fn
 
 
+@contextmanager
+def busy(con: Console, text: str):
+    """A spinner on a terminal; in plain mode (CI, --no-color) a static line instead."""
+    if con.is_terminal:
+        with con.status(Text(text)) as status:
+            yield status
+    else:
+        con.print(Text(text, style="muted"))
+        yield SimpleNamespace(update=lambda *a, **k: None)
+
+
 # ---------------------------------------------------------------- commands
 
 
 def do_parse(con: Console, program: str, brief: bool = False) -> dict:
-    with con.status(f"Parsing {program}…"):
+    with busy(con, f"Parsing {program}…"):
         data = api("parse", "parse")(program)
     paragraphs = data.get("paragraphs", [])
     rules = data.get("rules", [])
@@ -95,7 +108,7 @@ def do_parse(con: Console, program: str, brief: bool = False) -> dict:
 
 
 def do_gen(con: Console, program: str, count: int = 20, seed: int = 1, brief: bool = False):
-    with con.status(f"Generating {count} seeded datasets plus edge cases…"):
+    with busy(con, f"Generating {count} seeded datasets plus edge cases…"):
         dirs = [Path(d) for d in api("gen", "generate")(program, count=count, seed=seed)]
     metas = []
     for d in dirs:
@@ -136,7 +149,7 @@ def do_translate(
     cache = paths.PROTO / "cache" / program
     before = _snapshot(cache)
     start = time.perf_counter()
-    with con.status(f"Translating {program} to Java with {provider}…"):
+    with busy(con, f"Translating {program} to Java with {provider}…"):
         src = Path(translate(program, provider=provider, use_cache=use_cache))
     seconds = time.perf_counter() - start
     if not use_cache:
@@ -188,7 +201,9 @@ def do_verify(
     impl: str = "reference",
     only: list[str] | None = None,
     brief: bool = False,
+    source: Path | None = None,
 ) -> list:
+    """`source`: the translated Java to verify (default: the cached translation)."""
     names = paths.datasets(program)
     if not names:
         raise ParityError(f"no datasets for {program}: run `parity gen {program}` first")
@@ -201,21 +216,21 @@ def do_verify(
     java_build, java_run = api("javarun", "build"), api("javarun", "run")
     compare = api("compare", "compare")
 
-    with con.status("Building COBOL (GnuCOBOL) and Java (Maven)…"):
+    with busy(con, "Building COBOL (GnuCOBOL) and Java (Maven)…"):
         cobol_build(program)
         java_build()
         if impl == "translated":
-            source = api("translate", "translate")(program)
+            source = source or api("translate", "translate")(program)
             api("javarun", "compile_candidate")(program, impl, Path(source))
     con.print(Text(f"{TICK} built COBOL reference and Java ({impl})", style="ok"))
 
     metas = report.dataset_meta(program)
     skip = report.abend_datasets(metas)
-    if not brief:
-        head = ("Dataset", "COBOL", "Java", "Records", "Result", "Tags")
-        con.print(report.progress_row(*head, header=True))
     comparisons, rows = [], []
-    with con.status("") as status:
+    with busy(con, f"Running COBOL and Java ({impl}) on {len(names)} datasets…") as status:
+        if not brief:
+            head = ("Dataset", "COBOL", "Java", "Records", "Result", "Tags")
+            con.print(report.progress_row(*head, header=True))
         for i, name in enumerate(names, 1):
             step = f"[{i}/{len(names)}] {name}"
             status.update(Text(f"{step}: running COBOL…"))
@@ -284,7 +299,7 @@ def do_verify(
 
 def do_faults(con: Console, program: str) -> list:
     run_faults = api("faults", "run_faults")
-    with con.status("Planting typical AI mistakes and re-verifying each one…"):
+    with busy(con, "Planting typical AI mistakes and re-verifying each one…"):
         results = run_faults(program)
     rows = report.to_jsonable(results)
     if not rows:
@@ -305,7 +320,7 @@ def do_faults(con: Console, program: str) -> list:
 
 
 def do_report(con: Console, program: str, brief: bool = False) -> dict:
-    with con.status("Building the evidence report…"):
+    with busy(con, "Building the evidence report…"):
         md = report.build_report(program)
     data = json.loads((md.parent / "report.json").read_text())
     if not brief:
@@ -327,10 +342,10 @@ def do_demo(con: Console, program: str, live: bool = False) -> int:
     step(2)
     do_gen(con, program, brief=True)
     step(3)
-    do_translate(con, program, use_cache=not live)
+    source = do_translate(con, program, use_cache=not live)
     step(4)
     comparisons = do_verify(con, program, "reference", brief=True)
-    comparisons += do_verify(con, program, "translated", brief=True)
+    comparisons += do_verify(con, program, "translated", brief=True, source=source)
     step(5)
     faults = do_faults(con, program)
     step(6)

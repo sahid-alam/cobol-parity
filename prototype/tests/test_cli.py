@@ -235,6 +235,26 @@ def test_verify_diff_panel_is_limited(world, capsys):
     assert "and 12 more field differences" in out
 
 
+def test_verify_stdout_and_record_count_mismatch(world, capsys):
+    world.make_datasets({"edge": [], "seed-001": []})
+    original = world.compare
+
+    def no_field_diffs(program, cob, jav):
+        c = original(program, cob, jav)
+        if cob.dataset == "edge":
+            c.stdout_equal = False
+        else:
+            c.files["acct.out"] = FileStats(2, 1, 1)
+        return c
+
+    world.module("compare", compare=no_field_diffs)
+    code, out, _ = run(capsys, "verify", PROGRAM)
+    assert code == 1
+    assert "stdout differs" in out and "record count" in out
+    assert "acct.out: COBOL wrote 2 records, Java wrote 1" in out
+    assert "Offset" not in out  # no empty field table when there are no field diffs
+
+
 def test_verify_dataset_filter_and_translated(world, capsys):
     world.make_datasets({"edge": [], "seed-001": []})
     code, out, _ = run(capsys, "verify", PROGRAM, "--impl", "translated", "--dataset", "edge")
@@ -293,7 +313,9 @@ def test_demo_live_and_mismatch(world, capsys):
     world.bad = {"seed-003"}
     code, out, _ = run(capsys, "demo", PROGRAM, "--live")
     assert code == 1
-    assert ("translate", False) in world.calls
+    # one live translation, and verify checks that same source rather than the cache
+    assert [c for c in world.calls if c[0] == "translate"] == [("translate", False)]
+    assert ("compile", "translated") in world.calls
     assert "NOT EQUIVALENT" in out
 
 

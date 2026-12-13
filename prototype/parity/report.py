@@ -279,7 +279,7 @@ def diff_panel(c: dict, decode: Callable[[str, str, str], str | None], limit: in
             value(d["cobol"], dec[0]),
             value(d["java"], dec[1], "bad"),
         )
-    parts: list = [t]
+    parts: list = [t] if c["diffs"] else []
     rest = len(c["diffs"]) - limit
     if rest > 0:
         parts.append(Text(f"… and {plural(rest, 'more field difference')}", style="muted"))
@@ -398,7 +398,11 @@ def trace_rules(program: str) -> dict[str, list[dict]]:
     roots = [("reference", paths.PROTO / "java" / "app" / "src" / "main" / "java")]
     impl_root = paths.program_dir(program) / "impl"
     if impl_root.is_dir():
-        roots += [(d.name, d) for d in sorted(impl_root.iterdir()) if d.is_dir()]
+        roots += [
+            (d.name, d)
+            for d in sorted(impl_root.iterdir())
+            if d.is_dir() and not d.name.startswith("fault-")  # planted faults are not evidence
+        ]
     found: dict[str, list[dict]] = {}
     for impl, root in roots:
         for src in sorted(root.rglob("*.java")) if root.is_dir() else []:

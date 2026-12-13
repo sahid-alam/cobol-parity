@@ -87,6 +87,9 @@ def test_build_report(proto):
     cand = out / "impl" / "translated" / "Cbact04c.java"
     cand.parent.mkdir(parents=True)
     cand.write_text("// RULE R3\n")
+    planted = out / "impl" / "fault-F1" / "Cbact04c.java"
+    planted.parent.mkdir(parents=True)
+    planted.write_text("// RULE R3\n")  # a planted fault is not traceability evidence
     rules = [
         {"id": "R1", "kind": "compute", "paragraph": "P1", "summary": "interest | truncated"},
         {"id": "R3", "kind": "quirk", "paragraph": "MAIN", "summary": "last account skipped"},
