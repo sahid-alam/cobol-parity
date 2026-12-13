@@ -8,7 +8,7 @@ import java.nio.file.Path;
 
 /**
  * Writer for ORGANIZATION SEQUENTIAL (record sequential) files as GnuCOBOL writes fixed-length
- * records: each record's bytes back to back, no separators or newlines. Opening truncates the file
+ * records, one per line (c2j convention, so every converted program can read every file). Opening truncates the file
  * (OPEN OUTPUT).
  */
 public final class FixedWriter implements AutoCloseable {
@@ -32,6 +32,7 @@ public final class FixedWriter implements AutoCloseable {
           "record is " + record.length + " bytes, file record length is " + recordLength);
     }
     out.write(record);
+    out.write('\n'); // c2j: every data file is one fixed-length record per line
   }
 
   /** WRITE ... FROM a record buffer. */

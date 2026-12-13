@@ -20,6 +20,11 @@ import java.util.Map;
  * </pre>
  */
 public final class Main {
+  private static final java.util.Set<String> UTILITIES =
+      java.util.Set.of(
+          "IEFBR14", "IDCAMS", "SORT", "ICETOOL", "IEBGENER", "IEBCOPY", "DFSRRC00", "IKJEFT01",
+          "IKJEFT1B", "DSNUTILB", "FTP", "TXT2PDF", "IGYCRCTL", "HEWL", "ASMA90", "DSNHPC");
+
   private Main() {}
 
   public static void main(String[] args) throws IOException {
@@ -77,6 +82,10 @@ public final class Main {
             }
           }
           System.out.println("== " + args[1] + " step " + s[2] + " : " + s[3]);
+          if (UTILITIES.contains(s[3]) || s[3].startsWith("PROC=")) {
+            System.out.println("   system utility step: not part of the converted code, skipped");
+            continue;
+          }
           int rc;
           try {
             rc = Programs.get(s[3]).run(s[4].isEmpty() ? new String[0] : new String[] {s[4]});

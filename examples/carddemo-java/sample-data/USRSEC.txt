@@ -1,0 +1,2 @@
+ADMIN001MARGARET            GOLD                PASSWORDA                       
+USER0001JOHN                DOE                 PASSWORDU                       

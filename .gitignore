@@ -22,3 +22,4 @@ c2j/.venv/
 **/target/
 **/.c2j/work/
 **/.c2j/platform-classes/
+examples/*/data/

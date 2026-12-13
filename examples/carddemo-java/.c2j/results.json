@@ -1,0 +1,618 @@
+{
+ "CBACT01C": {
+  "program": "CBACT01C",
+  "cls": "Cbact01c",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 58.3,
+  "lines": 523,
+  "sha": "f8eb6e3a561ff96a",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBACT02C": {
+  "program": "CBACT02C",
+  "cls": "Cbact02c",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 18.5,
+  "lines": 194,
+  "sha": "d290cbbbec1e2585",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBACT03C": {
+  "program": "CBACT03C",
+  "cls": "Cbact03c",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 18.0,
+  "lines": 189,
+  "sha": "ee1019bc3ef7bc4e",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBACT04C": {
+  "program": "CBACT04C",
+  "cls": "Cbact04c",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 69.0,
+  "lines": 662,
+  "sha": "5084bb8b0c9a0f01",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBCUS01C": {
+  "program": "CBCUS01C",
+  "cls": "Cbcus01c",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 19.9,
+  "lines": 207,
+  "sha": "233dbc3bc33a3b9a",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBEXPORT": {
+  "program": "CBEXPORT",
+  "cls": "Cbexport",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 59.8,
+  "lines": 476,
+  "sha": "598e3c9055b96b79",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBIMPORT": {
+  "program": "CBIMPORT",
+  "cls": "Cbimport",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 71.9,
+  "lines": 560,
+  "sha": "0eccb28695cb3a8e",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBPAUP0C": {
+  "program": "CBPAUP0C",
+  "cls": "Cbpaup0c",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 55.5,
+  "lines": 430,
+  "sha": "309468a5c4745f92",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBSTM03A": {
+  "program": "CBSTM03A",
+  "cls": "Cbstm03a",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 135.1,
+  "lines": 847,
+  "sha": "23c8753b6b4e0c24",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBSTM03B": {
+  "program": "CBSTM03B",
+  "cls": "Cbstm03b",
+  "kind": "subprogram",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 24.3,
+  "lines": 218,
+  "sha": "ac004f7f40dcb3f2",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBTRN01C": {
+  "program": "CBTRN01C",
+  "cls": "Cbtrn01c",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 45.6,
+  "lines": 491,
+  "sha": "55c2aebd59528aa4",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBTRN02C": {
+  "program": "CBTRN02C",
+  "cls": "Cbtrn02c",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 75.1,
+  "lines": 750,
+  "sha": "708f3cadc555acab",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CBTRN03C": {
+  "program": "CBTRN03C",
+  "cls": "Cbtrn03c",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 2,
+  "seconds": 147.8,
+  "lines": 789,
+  "sha": "8691e625502b7efc",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COACCT01": {
+  "program": "COACCT01",
+  "cls": "Coacct01",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 79.5,
+  "lines": 616,
+  "sha": "92776ed2801da114",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COACTUPC": {
+  "program": "COACTUPC",
+  "cls": "Coactupc",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 690.6,
+  "lines": 1967,
+  "sha": "b5bb7d6ccad022e0",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COACTVWC": {
+  "program": "COACTVWC",
+  "cls": "Coactvwc",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 143.5,
+  "lines": 624,
+  "sha": "4f1e55176f69edfb",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COADM01C": {
+  "program": "COADM01C",
+  "cls": "Coadm01c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 44.2,
+  "lines": 240,
+  "sha": "4e49afda5f685f3e",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COBIL00C": {
+  "program": "COBIL00C",
+  "cls": "Cobil00c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 2,
+  "seconds": 158.0,
+  "lines": 535,
+  "sha": "b5c46039eb8fd2f7",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COBSWAIT": {
+  "program": "COBSWAIT",
+  "cls": "Cobswait",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 12.1,
+  "lines": 103,
+  "sha": "96af20c4d4d5c1ef",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COBTUPDT": {
+  "program": "COBTUPDT",
+  "cls": "Cobtupdt",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 26.2,
+  "lines": 241,
+  "sha": "0213fd5718c6aadd",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COCRDLIC": {
+  "program": "COCRDLIC",
+  "cls": "Cocrdlic",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 188.2,
+  "lines": 954,
+  "sha": "d6a9210ad3062bd6",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COCRDSLC": {
+  "program": "COCRDSLC",
+  "cls": "Cocrdslc",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 113.3,
+  "lines": 638,
+  "sha": "d5af307fb4b1a155",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COCRDUPC": {
+  "program": "COCRDUPC",
+  "cls": "Cocrdupc",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 201.7,
+  "lines": 1184,
+  "sha": "c245cf383a4a3f72",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CODATE01": {
+  "program": "CODATE01",
+  "cls": "Codate01",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 41.9,
+  "lines": 417,
+  "sha": "97fcba3faa272c98",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COMEN01C": {
+  "program": "COMEN01C",
+  "cls": "Comen01c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 69.3,
+  "lines": 345,
+  "sha": "c77747b4caaf00b4",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COPAUA0C": {
+  "program": "COPAUA0C",
+  "cls": "Copaua0c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 126.4,
+  "lines": 791,
+  "sha": "224856ce6ef1b741",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COPAUS0C": {
+  "program": "COPAUS0C",
+  "cls": "Copaus0c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 2,
+  "seconds": 238.3,
+  "lines": 881,
+  "sha": "7ab6dadad6d9d738",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COPAUS1C": {
+  "program": "COPAUS1C",
+  "cls": "Copaus1c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 85.3,
+  "lines": 563,
+  "sha": "27a969cbee69426f",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COPAUS2C": {
+  "program": "COPAUS2C",
+  "cls": "Copaus2c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 46.4,
+  "lines": 330,
+  "sha": "57232060f8bdaecc",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CORPT00C": {
+  "program": "CORPT00C",
+  "cls": "Corpt00c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 82.8,
+  "lines": 531,
+  "sha": "0b06bd5d4f38f178",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COSGN00C": {
+  "program": "COSGN00C",
+  "cls": "Cosgn00c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 35.8,
+  "lines": 223,
+  "sha": "4f901ae6b113eeba",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COTRN00C": {
+  "program": "COTRN00C",
+  "cls": "Cotrn00c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 89.1,
+  "lines": 541,
+  "sha": "51479f131b4fb300",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COTRN01C": {
+  "program": "COTRN01C",
+  "cls": "Cotrn01c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 64.5,
+  "lines": 382,
+  "sha": "fc24ff879ac6ae12",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COTRN02C": {
+  "program": "COTRN02C",
+  "cls": "Cotrn02c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 160.9,
+  "lines": 731,
+  "sha": "dc33b4c797a98d27",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COTRTLIC": {
+  "program": "COTRTLIC",
+  "cls": "Cotrtlic",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 2,
+  "seconds": 404.9,
+  "lines": 1546,
+  "sha": "916a5fe2279ad626",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COTRTUPC": {
+  "program": "COTRTUPC",
+  "cls": "Cotrtupc",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 270.2,
+  "lines": 1208,
+  "sha": "c16e40c391c0ad2d",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COUSR00C": {
+  "program": "COUSR00C",
+  "cls": "Cousr00c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 109.8,
+  "lines": 605,
+  "sha": "831433c6ec830603",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COUSR01C": {
+  "program": "COUSR01C",
+  "cls": "Cousr01c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 32.5,
+  "lines": 260,
+  "sha": "aa131b1e3382dc6d",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COUSR02C": {
+  "program": "COUSR02C",
+  "cls": "Cousr02c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 76.0,
+  "lines": 449,
+  "sha": "85d36699cbd30793",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "COUSR03C": {
+  "program": "COUSR03C",
+  "cls": "Cousr03c",
+  "kind": "cics",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 52.3,
+  "lines": 391,
+  "sha": "bcd68f08c145b3b9",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "CSUTLDTC": {
+  "program": "CSUTLDTC",
+  "cls": "Csutldtc",
+  "kind": "subprogram",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 45.0,
+  "lines": 325,
+  "sha": "58c165dcfc392723",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "DBUNLDGS": {
+  "program": "DBUNLDGS",
+  "cls": "Dbunldgs",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 33.6,
+  "lines": 228,
+  "sha": "13c409d1b14b52c4",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "PAUDBLOD": {
+  "program": "PAUDBLOD",
+  "cls": "Paudblod",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 36.2,
+  "lines": 325,
+  "sha": "5694a2ed8a12dd4d",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ },
+ "PAUDBUNL": {
+  "program": "PAUDBUNL",
+  "cls": "Paudbunl",
+  "kind": "batch",
+  "status": "ok",
+  "rounds": 1,
+  "seconds": 39.6,
+  "lines": 297,
+  "sha": "cf174417cd833193",
+  "error": "",
+  "notes": [
+   "reused from previous run"
+  ]
+ }
+}

@@ -73,7 +73,7 @@ public final class Display {
     }
     char[] digits = new char[len];
     for (int i = 0; i < len; i++) {
-      digits[i] = (char) ('0' + (buf[off + i] & 0x0F));
+      digits[i] = (char) ('0' + Zoned.digitOf(buf[off + i]));
     }
     return new String(digits) + (negative ? '-' : '+');
   }

@@ -142,7 +142,7 @@ def scan(root: Path) -> Codebase:
             features=feats, copybooks=cps, calls=calls, files=files))
     jobs = {}
     for j in jcls:
-        for step in parse_jcl(_text(j)):
+        for step in parse_jcl(_text(j), j.stem.upper()):
             jobs.setdefault(step.job, []).append(step)
     in_jcl = {s.program for steps in jobs.values() for s in steps}
     in_jcl |= {w.upper() for steps in jobs.values() for s in steps for w in re.split(r"[,\s]", s.parm)}
@@ -162,7 +162,7 @@ def scan(root: Path) -> Codebase:
     return Codebase(str(root), sorted(programs, key=lambda p: p.id), copies, maps, jobs, transids)
 
 
-def parse_jcl(text: str) -> list[Step]:
+def parse_jcl(text: str, default_job: str = "JOB") -> list[Step]:
     """JOB / EXEC PGM= / DD DSN= (continuations joined). Utility steps are kept as-is."""
     stmts, cur = [], ""
     for line in text.splitlines():
@@ -188,7 +188,7 @@ def parse_jcl(text: str) -> list[Step]:
         elif verb == "EXEC":
             pm = re.search(r"\bPGM=([A-Z0-9$#@]+)", rest, re.I)
             parm = re.search(r"\bPARM=(?:'([^']*)'|([^,\s]+))", rest, re.I)
-            step = Step(job or "JOB", name or f"STEP{len(steps) + 1}",
+            step = Step(job or default_job, name or f"STEP{len(steps) + 1}",
                         (pm[1] if pm else re.split(r"[,\s]", rest)[0]).upper(),
                         (parm[1] or parm[2]) if parm else "", {})
             steps.append(step)

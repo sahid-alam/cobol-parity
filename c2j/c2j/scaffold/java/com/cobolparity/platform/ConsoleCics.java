@@ -21,12 +21,12 @@ import java.util.TreeMap;
  */
 public final class ConsoleCics implements CicsContext {
   private static final Map<String, TreeMap<String, byte[]>> FILES = new LinkedHashMap<>();
-  private final BufferedReader in =
+  private static final BufferedReader IN =
       new BufferedReader(new InputStreamReader(System.in, StandardCharsets.ISO_8859_1));
   private final byte[] commarea;
   private final String transid;
-  private String aid = "ENTER";
-  private Map<String, String> pendingInput = new LinkedHashMap<>();
+  private String aid;
+  private final Map<String, String> pendingInput;
   private final Map<String, String> browse = new LinkedHashMap<>();
 
   /** What the program asked for at the end of the task. */
@@ -36,8 +36,14 @@ public final class ConsoleCics implements CicsContext {
   public String xctlProgram;
 
   public ConsoleCics(String transid, byte[] commarea) {
+    this(transid, commarea, "ENTER", new LinkedHashMap<>());
+  }
+
+  public ConsoleCics(String transid, byte[] commarea, String aid, Map<String, String> input) {
     this.transid = transid;
     this.commarea = commarea == null ? new byte[0] : commarea;
+    this.aid = aid;
+    this.pendingInput = input;
   }
 
   private static synchronized TreeMap<String, byte[]> file(String name) {
@@ -97,30 +103,33 @@ public final class ConsoleCics implements CicsContext {
 
   @Override
   public void sendMap(String map, String mapset, Map<String, String> fields, boolean erase) {
-    System.out.println("┌── " + mapset + "/" + map + " ──");
-    fields.forEach((f, v) -> System.out.println("│ " + f + " = " + (v == null ? "" : v.trim())));
-    System.out.println("└── enter FIELD=value lines, then a key (ENTER, PF3, ...)");
-    readInput();
+    System.out.println("+-- " + mapset + "/" + map + " --");
+    fields.forEach(
+        (f, v) -> {
+          if (v != null && !v.isBlank()) {
+            System.out.println("| " + f + " = " + v.trim());
+          }
+        });
+    System.out.println("+-- type FIELD=value lines, then a key (ENTER, PF3, CLEAR ...)");
   }
 
-  private void readInput() {
-    pendingInput = new LinkedHashMap<>();
+  /** Reads the next screen's input: FIELD=value lines, then the attention key. Null at EOF. */
+  private static String readInput(Map<String, String> into) {
     try {
       String line;
-      while ((line = in.readLine()) != null) {
+      while ((line = IN.readLine()) != null) {
         line = line.trim();
         int eq = line.indexOf('=');
         if (eq > 0) {
-          pendingInput.put(line.substring(0, eq).trim().toUpperCase(), line.substring(eq + 1));
+          into.put(line.substring(0, eq).trim().toUpperCase(), line.substring(eq + 1));
         } else if (!line.isEmpty()) {
-          aid = line.toUpperCase();
-          return;
+          return line.toUpperCase();
         }
       }
-      aid = "PF3";
     } catch (IOException e) {
-      aid = "PF3";
+      return null;
     }
+    return null;
   }
 
   @Override
@@ -239,18 +248,29 @@ public final class ConsoleCics implements CicsContext {
     String prog = program;
     String tran = "TERM";
     byte[] ca = new byte[0];
+    String aid = "ENTER";
+    Map<String, String> input = new LinkedHashMap<>();
     for (int i = 0; i < 1000 && prog != null; i++) {
-      ConsoleCics ctx = new ConsoleCics(tran, ca);
+      ConsoleCics ctx = new ConsoleCics(tran, ca, aid, input);
+      System.out.println("[" + prog + " - " + aid + "]");
       Programs.get(prog).handle(ctx);
-      if (ctx.xctlProgram != null) {
+      if (ctx.xctlProgram != null) { // same task continues in another program
         prog = ctx.xctlProgram;
         ca = ctx.nextCommarea;
-      } else if (ctx.nextTransid != null && !ctx.nextTransid.isBlank()) {
-        tran = ctx.nextTransid.trim();
-        prog = transidToProgram.getOrDefault(tran, prog);
-        ca = ctx.nextCommarea;
-      } else {
-        prog = null;
+        continue;
+      }
+      if (ctx.nextTransid == null || ctx.nextTransid.isBlank()) {
+        System.out.println("[task ended]");
+        return;
+      }
+      tran = ctx.nextTransid.trim();
+      prog = transidToProgram.getOrDefault(tran, prog);
+      ca = ctx.nextCommarea;
+      input = new LinkedHashMap<>();
+      aid = readInput(input);
+      if (aid == null) {
+        System.out.println("[end of input]");
+        return;
       }
     }
   }

@@ -242,7 +242,7 @@ public final class IndexedFile {
   }
 
   /**
-   * Write all records in primary-key order as fixed-length records without newlines (how the
+   * Write all records in primary-key order as fixed-length records, one per line (how the
    * harness unloads the final file state).
    */
   public void writeFixed(Path out) throws IOException {

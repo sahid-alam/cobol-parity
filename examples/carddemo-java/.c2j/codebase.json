@@ -1,0 +1,2825 @@
+{
+ "root": "/home/user/sahid-alam/cobol-parity/spike/carddemo",
+ "programs": [
+  {
+   "id": "CBACT01C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBACT01C.cbl",
+   "lines": 431,
+   "kind": "batch",
+   "sha": "f8eb6e3a561ff96a",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CODATECN",
+    "CVACT01Y"
+   ],
+   "calls": [
+    "CEE3ABD",
+    "COBDATFT"
+   ],
+   "files": [
+    "ACCTFILE",
+    "ARRYFILE",
+    "OUTFILE",
+    "VBRCFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbact01c"
+  },
+  {
+   "id": "CBACT02C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBACT02C.cbl",
+   "lines": 179,
+   "kind": "batch",
+   "sha": "d290cbbbec1e2585",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CVACT02Y"
+   ],
+   "calls": [
+    "CEE3ABD"
+   ],
+   "files": [
+    "CARDFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbact02c"
+  },
+  {
+   "id": "CBACT03C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBACT03C.cbl",
+   "lines": 179,
+   "kind": "batch",
+   "sha": "ee1019bc3ef7bc4e",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CVACT03Y"
+   ],
+   "calls": [
+    "CEE3ABD"
+   ],
+   "files": [
+    "XREFFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbact03c"
+  },
+  {
+   "id": "CBACT04C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBACT04C.cbl",
+   "lines": 653,
+   "kind": "batch",
+   "sha": "5084bb8b0c9a0f01",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CVACT01Y",
+    "CVACT03Y",
+    "CVTRA01Y",
+    "CVTRA02Y",
+    "CVTRA05Y"
+   ],
+   "calls": [
+    "CEE3ABD"
+   ],
+   "files": [
+    "ACCTFILE",
+    "DISCGRP",
+    "TCATBALF",
+    "TRANSACT",
+    "XREFFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbact04c"
+  },
+  {
+   "id": "CBCUS01C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBCUS01C.cbl",
+   "lines": 179,
+   "kind": "batch",
+   "sha": "233dbc3bc33a3b9a",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CVCUS01Y"
+   ],
+   "calls": [
+    "CEE3ABD"
+   ],
+   "files": [
+    "CUSTFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbcus01c"
+  },
+  {
+   "id": "CBEXPORT",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBEXPORT.cbl",
+   "lines": 583,
+   "kind": "batch",
+   "sha": "598e3c9055b96b79",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CVACT01Y",
+    "CVACT02Y",
+    "CVACT03Y",
+    "CVCUS01Y",
+    "CVEXPORT",
+    "CVTRA05Y"
+   ],
+   "calls": [
+    "CEE3ABD"
+   ],
+   "files": [
+    "ACCTFILE",
+    "CARDFILE",
+    "CUSTFILE",
+    "EXPFILE",
+    "TRANSACT",
+    "XREFFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbexport"
+  },
+  {
+   "id": "CBIMPORT",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBIMPORT.cbl",
+   "lines": 488,
+   "kind": "batch",
+   "sha": "0eccb28695cb3a8e",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CVACT01Y",
+    "CVACT02Y",
+    "CVACT03Y",
+    "CVCUS01Y",
+    "CVEXPORT",
+    "CVTRA05Y"
+   ],
+   "calls": [
+    "CEE3ABD"
+   ],
+   "files": [
+    "ACCTOUT",
+    "CARDOUT",
+    "CUSTOUT",
+    "ERROUT",
+    "EXPFILE",
+    "TRNXOUT",
+    "XREFOUT"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbimport"
+  },
+  {
+   "id": "CBPAUP0C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cbl/CBPAUP0C.cbl",
+   "lines": 387,
+   "kind": "batch",
+   "sha": "309468a5c4745f92",
+   "features": [
+    "ims"
+   ],
+   "copybooks": [
+    "CIPAUDTY",
+    "CIPAUSMY"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cbpaup0c"
+  },
+  {
+   "id": "CBSTM03A",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBSTM03A.CBL",
+   "lines": 925,
+   "kind": "batch",
+   "sha": "23c8753b6b4e0c24",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "COSTM01",
+    "CUSTREC",
+    "CVACT01Y",
+    "CVACT03Y"
+   ],
+   "calls": [
+    "CBSTM03B",
+    "CEE3ABD"
+   ],
+   "files": [
+    "HTMLFILE",
+    "STMTFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbstm03a"
+  },
+  {
+   "id": "CBSTM03B",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBSTM03B.CBL",
+   "lines": 231,
+   "kind": "subprogram",
+   "sha": "ac004f7f40dcb3f2",
+   "features": [
+    "files"
+   ],
+   "copybooks": [],
+   "calls": [],
+   "files": [
+    "ACCTFILE",
+    "CUSTFILE",
+    "TRNXFILE",
+    "XREFFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbstm03b"
+  },
+  {
+   "id": "CBTRN01C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBTRN01C.cbl",
+   "lines": 495,
+   "kind": "batch",
+   "sha": "55c2aebd59528aa4",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CVACT01Y",
+    "CVACT02Y",
+    "CVACT03Y",
+    "CVCUS01Y",
+    "CVTRA05Y",
+    "CVTRA06Y"
+   ],
+   "calls": [
+    "CEE3ABD"
+   ],
+   "files": [
+    "ACCTFILE",
+    "CARDFILE",
+    "CUSTFILE",
+    "DALYTRAN",
+    "TRANFILE",
+    "XREFFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbtrn01c"
+  },
+  {
+   "id": "CBTRN02C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBTRN02C.cbl",
+   "lines": 732,
+   "kind": "batch",
+   "sha": "708f3cadc555acab",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CVACT01Y",
+    "CVACT03Y",
+    "CVTRA01Y",
+    "CVTRA05Y",
+    "CVTRA06Y"
+   ],
+   "calls": [
+    "CEE3ABD"
+   ],
+   "files": [
+    "ACCTFILE",
+    "DALYREJS",
+    "DALYTRAN",
+    "TCATBALF",
+    "TRANFILE",
+    "XREFFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbtrn02c"
+  },
+  {
+   "id": "CBTRN03C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CBTRN03C.cbl",
+   "lines": 650,
+   "kind": "batch",
+   "sha": "8691e625502b7efc",
+   "features": [
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CVACT03Y",
+    "CVTRA03Y",
+    "CVTRA04Y",
+    "CVTRA05Y",
+    "CVTRA07Y"
+   ],
+   "calls": [
+    "CEE3ABD"
+   ],
+   "files": [
+    "CARDXREF",
+    "DATEPARM",
+    "TRANCATG",
+    "TRANFILE",
+    "TRANREPT",
+    "TRANTYPE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cbtrn03c"
+  },
+  {
+   "id": "COACCT01",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-vsam-mq/cbl/COACCT01.cbl",
+   "lines": 621,
+   "kind": "cics",
+   "sha": "92776ed2801da114",
+   "features": [
+    "cics",
+    "mq",
+    "calls"
+   ],
+   "copybooks": [
+    "CMQGMOV",
+    "CMQMDV",
+    "CMQODV",
+    "CMQPMOV",
+    "CMQTML",
+    "CMQV",
+    "CVACT01Y"
+   ],
+   "calls": [
+    "MQCLOSE",
+    "MQGET",
+    "MQOPEN",
+    "MQPUT"
+   ],
+   "files": [],
+   "missing_copybooks": [
+    "CMQGMOV",
+    "CMQMDV",
+    "CMQODV",
+    "CMQPMOV",
+    "CMQTML",
+    "CMQV"
+   ],
+   "class": "Coacct01"
+  },
+  {
+   "id": "COACTUPC",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COACTUPC.cbl",
+   "lines": 4237,
+   "kind": "cics",
+   "sha": "b5bb7d6ccad022e0",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COACTUP",
+    "COCOM01Y",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSLKPCDY",
+    "CSMSG01Y",
+    "CSMSG02Y",
+    "CSSETATY",
+    "CSSTRPFY",
+    "CSUSR01Y",
+    "CSUTLDPY",
+    "CSUTLDWY",
+    "CVACT01Y",
+    "CVACT03Y",
+    "CVCRD01Y",
+    "CVCUS01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Coactupc"
+  },
+  {
+   "id": "COACTVWC",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COACTVWC.cbl",
+   "lines": 942,
+   "kind": "cics",
+   "sha": "4f1e55176f69edfb",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COACTVW",
+    "COCOM01Y",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSMSG02Y",
+    "CSSTRPFY",
+    "CSUSR01Y",
+    "CVACT01Y",
+    "CVACT02Y",
+    "CVACT03Y",
+    "CVCRD01Y",
+    "CVCUS01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Coactvwc"
+  },
+  {
+   "id": "COADM01C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COADM01C.cbl",
+   "lines": 289,
+   "kind": "cics",
+   "sha": "4e49afda5f685f3e",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COADM01",
+    "COADM02Y",
+    "COCOM01Y",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSUSR01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Coadm01c"
+  },
+  {
+   "id": "COBIL00C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COBIL00C.cbl",
+   "lines": 573,
+   "kind": "cics",
+   "sha": "b5c46039eb8fd2f7",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COBIL00",
+    "COCOM01Y",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CVACT01Y",
+    "CVACT03Y",
+    "CVTRA05Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cobil00c"
+  },
+  {
+   "id": "COBSWAIT",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COBSWAIT.cbl",
+   "lines": 42,
+   "kind": "batch",
+   "sha": "96af20c4d4d5c1ef",
+   "features": [
+    "calls"
+   ],
+   "copybooks": [],
+   "calls": [
+    "MVSWAIT"
+   ],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cobswait"
+  },
+  {
+   "id": "COBTUPDT",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-transaction-type-db2/cbl/COBTUPDT.cbl",
+   "lines": 238,
+   "kind": "batch",
+   "sha": "0213fd5718c6aadd",
+   "features": [
+    "sql",
+    "files"
+   ],
+   "copybooks": [],
+   "calls": [],
+   "files": [
+    "INPFILE"
+   ],
+   "missing_copybooks": [],
+   "class": "Cobtupdt"
+  },
+  {
+   "id": "COCRDLIC",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COCRDLIC.cbl",
+   "lines": 1460,
+   "kind": "cics",
+   "sha": "d6a9210ad3062bd6",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COCRDLI",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSSTRPFY",
+    "CSUSR01Y",
+    "CVACT02Y",
+    "CVCRD01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cocrdlic"
+  },
+  {
+   "id": "COCRDSLC",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COCRDSLC.cbl",
+   "lines": 888,
+   "kind": "cics",
+   "sha": "d5af307fb4b1a155",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COCRDSL",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSMSG02Y",
+    "CSSTRPFY",
+    "CSUSR01Y",
+    "CVACT02Y",
+    "CVCRD01Y",
+    "CVCUS01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cocrdslc"
+  },
+  {
+   "id": "COCRDUPC",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COCRDUPC.cbl",
+   "lines": 1561,
+   "kind": "cics",
+   "sha": "c245cf383a4a3f72",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COCRDUP",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSMSG02Y",
+    "CSSTRPFY",
+    "CSUSR01Y",
+    "CVACT02Y",
+    "CVCRD01Y",
+    "CVCUS01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cocrdupc"
+  },
+  {
+   "id": "CODATE01",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-vsam-mq/cbl/CODATE01.cbl",
+   "lines": 525,
+   "kind": "cics",
+   "sha": "97fcba3faa272c98",
+   "features": [
+    "cics",
+    "mq",
+    "calls"
+   ],
+   "copybooks": [
+    "CMQGMOV",
+    "CMQMDV",
+    "CMQODV",
+    "CMQPMOV",
+    "CMQTML",
+    "CMQV"
+   ],
+   "calls": [
+    "MQCLOSE",
+    "MQGET",
+    "MQOPEN",
+    "MQPUT"
+   ],
+   "files": [],
+   "missing_copybooks": [
+    "CMQGMOV",
+    "CMQMDV",
+    "CMQODV",
+    "CMQPMOV",
+    "CMQTML",
+    "CMQV"
+   ],
+   "class": "Codate01"
+  },
+  {
+   "id": "COMEN01C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COMEN01C.cbl",
+   "lines": 309,
+   "kind": "cics",
+   "sha": "c77747b4caaf00b4",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COMEN01",
+    "COMEN02Y",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSUSR01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Comen01c"
+  },
+  {
+   "id": "COPAUA0C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cbl/COPAUA0C.cbl",
+   "lines": 1027,
+   "kind": "cics",
+   "sha": "224856ce6ef1b741",
+   "features": [
+    "cics",
+    "ims",
+    "mq",
+    "calls"
+   ],
+   "copybooks": [
+    "CCPAUERY",
+    "CCPAURLY",
+    "CCPAURQY",
+    "CIPAUDTY",
+    "CIPAUSMY",
+    "CMQGMOV",
+    "CMQMDV",
+    "CMQODV",
+    "CMQPMOV",
+    "CMQTML",
+    "CMQV",
+    "CVACT01Y",
+    "CVACT03Y",
+    "CVCUS01Y"
+   ],
+   "calls": [
+    "MQCLOSE",
+    "MQGET",
+    "MQOPEN",
+    "MQPUT1"
+   ],
+   "files": [],
+   "missing_copybooks": [
+    "CMQGMOV",
+    "CMQMDV",
+    "CMQODV",
+    "CMQPMOV",
+    "CMQTML",
+    "CMQV"
+   ],
+   "class": "Copaua0c"
+  },
+  {
+   "id": "COPAUS0C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cbl/COPAUS0C.cbl",
+   "lines": 1033,
+   "kind": "cics",
+   "sha": "7ab6dadad6d9d738",
+   "features": [
+    "cics",
+    "ims"
+   ],
+   "copybooks": [
+    "CIPAUDTY",
+    "CIPAUSMY",
+    "COCOM01Y",
+    "COPAU00",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSMSG02Y",
+    "CVACT01Y",
+    "CVACT02Y",
+    "CVACT03Y",
+    "CVCUS01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Copaus0c"
+  },
+  {
+   "id": "COPAUS1C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cbl/COPAUS1C.cbl",
+   "lines": 605,
+   "kind": "cics",
+   "sha": "27a969cbee69426f",
+   "features": [
+    "cics",
+    "ims"
+   ],
+   "copybooks": [
+    "CIPAUDTY",
+    "CIPAUSMY",
+    "COCOM01Y",
+    "COPAU01",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSMSG02Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Copaus1c"
+  },
+  {
+   "id": "COPAUS2C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cbl/COPAUS2C.cbl",
+   "lines": 245,
+   "kind": "cics",
+   "sha": "57232060f8bdaecc",
+   "features": [
+    "cics",
+    "sql"
+   ],
+   "copybooks": [
+    "CIPAUDTY"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Copaus2c"
+  },
+  {
+   "id": "CORPT00C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CORPT00C.cbl",
+   "lines": 650,
+   "kind": "cics",
+   "sha": "0b06bd5d4f38f178",
+   "features": [
+    "cics",
+    "calls"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "CORPT00",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CVTRA05Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [
+    "CSUTLDTC"
+   ],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Corpt00c"
+  },
+  {
+   "id": "COSGN00C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COSGN00C.cbl",
+   "lines": 261,
+   "kind": "cics",
+   "sha": "4f901ae6b113eeba",
+   "features": [
+    "cics",
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COSGN00",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSUSR01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [
+    "COADM01C",
+    "COMEN01C"
+   ],
+   "files": [
+    "APPLID",
+    "SYSID"
+   ],
+   "missing_copybooks": [],
+   "class": "Cosgn00c"
+  },
+  {
+   "id": "COTRN00C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COTRN00C.cbl",
+   "lines": 700,
+   "kind": "cics",
+   "sha": "51479f131b4fb300",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COTRN00",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CVTRA05Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cotrn00c"
+  },
+  {
+   "id": "COTRN01C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COTRN01C.cbl",
+   "lines": 331,
+   "kind": "cics",
+   "sha": "fc24ff879ac6ae12",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COTRN01",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CVTRA05Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cotrn01c"
+  },
+  {
+   "id": "COTRN02C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COTRN02C.cbl",
+   "lines": 784,
+   "kind": "cics",
+   "sha": "dc33b4c797a98d27",
+   "features": [
+    "cics",
+    "calls"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COTRN02",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CVACT01Y",
+    "CVACT03Y",
+    "CVTRA05Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [
+    "CSUTLDTC"
+   ],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cotrn02c"
+  },
+  {
+   "id": "COTRTLIC",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-transaction-type-db2/cbl/COTRTLIC.cbl",
+   "lines": 2099,
+   "kind": "cics",
+   "sha": "916a5fe2279ad626",
+   "features": [
+    "cics",
+    "sql"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COTRTLI",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSSTRPFY",
+    "CSUSR01Y",
+    "CVACT02Y",
+    "CVCRD01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cotrtlic"
+  },
+  {
+   "id": "COTRTUPC",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-transaction-type-db2/cbl/COTRTUPC.cbl",
+   "lines": 1703,
+   "kind": "cics",
+   "sha": "c16e40c391c0ad2d",
+   "features": [
+    "cics",
+    "sql"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COTRTUP",
+    "COTTL01Y",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSMSG02Y",
+    "CSSETATY",
+    "CSSTRPFY",
+    "CSUSR01Y",
+    "CSUTLDWY",
+    "CVCRD01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cotrtupc"
+  },
+  {
+   "id": "COUSR00C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COUSR00C.cbl",
+   "lines": 696,
+   "kind": "cics",
+   "sha": "831433c6ec830603",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COTTL01Y",
+    "COUSR00",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSUSR01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cousr00c"
+  },
+  {
+   "id": "COUSR01C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COUSR01C.cbl",
+   "lines": 300,
+   "kind": "cics",
+   "sha": "aa131b1e3382dc6d",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COTTL01Y",
+    "COUSR01",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSUSR01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cousr01c"
+  },
+  {
+   "id": "COUSR02C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COUSR02C.cbl",
+   "lines": 415,
+   "kind": "cics",
+   "sha": "85d36699cbd30793",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COTTL01Y",
+    "COUSR02",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSUSR01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cousr02c"
+  },
+  {
+   "id": "COUSR03C",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/COUSR03C.cbl",
+   "lines": 360,
+   "kind": "cics",
+   "sha": "bcd68f08c145b3b9",
+   "features": [
+    "cics"
+   ],
+   "copybooks": [
+    "COCOM01Y",
+    "COTTL01Y",
+    "COUSR03",
+    "CSDAT01Y",
+    "CSMSG01Y",
+    "CSUSR01Y",
+    "DFHAID",
+    "DFHBMSCA"
+   ],
+   "calls": [],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Cousr03c"
+  },
+  {
+   "id": "CSUTLDTC",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cbl/CSUTLDTC.cbl",
+   "lines": 158,
+   "kind": "subprogram",
+   "sha": "58c165dcfc392723",
+   "features": [
+    "calls"
+   ],
+   "copybooks": [],
+   "calls": [
+    "CEEDAYS"
+   ],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Csutldtc"
+  },
+  {
+   "id": "DBUNLDGS",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cbl/DBUNLDGS.CBL",
+   "lines": 367,
+   "kind": "batch",
+   "sha": "13c409d1b14b52c4",
+   "features": [
+    "ims",
+    "calls"
+   ],
+   "copybooks": [
+    "CIPAUDTY",
+    "CIPAUSMY",
+    "IMSFUNCS",
+    "PADFLPCB",
+    "PASFLPCB",
+    "PAUTBPCB"
+   ],
+   "calls": [
+    "CBLTDLI"
+   ],
+   "files": [],
+   "missing_copybooks": [],
+   "class": "Dbunldgs"
+  },
+  {
+   "id": "PAUDBLOD",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cbl/PAUDBLOD.CBL",
+   "lines": 370,
+   "kind": "batch",
+   "sha": "5694a2ed8a12dd4d",
+   "features": [
+    "ims",
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CIPAUDTY",
+    "CIPAUSMY",
+    "IMSFUNCS",
+    "PAUTBPCB"
+   ],
+   "calls": [
+    "CBLTDLI"
+   ],
+   "files": [
+    "INFILE1",
+    "INFILE2"
+   ],
+   "missing_copybooks": [],
+   "class": "Paudblod"
+  },
+  {
+   "id": "PAUDBUNL",
+   "path": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cbl/PAUDBUNL.CBL",
+   "lines": 318,
+   "kind": "batch",
+   "sha": "cf174417cd833193",
+   "features": [
+    "ims",
+    "files",
+    "calls"
+   ],
+   "copybooks": [
+    "CIPAUDTY",
+    "CIPAUSMY",
+    "IMSFUNCS",
+    "PAUTBPCB"
+   ],
+   "calls": [
+    "CBLTDLI"
+   ],
+   "files": [
+    "OUTFIL1",
+    "OUTFIL2"
+   ],
+   "missing_copybooks": [],
+   "class": "Paudbunl"
+  }
+ ],
+ "copybooks": {
+  "CCPAUERY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy/CCPAUERY.cpy",
+  "CCPAURLY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy/CCPAURLY.cpy",
+  "CCPAURQY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy/CCPAURQY.cpy",
+  "CIPAUDTY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy/CIPAUDTY.cpy",
+  "CIPAUSMY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy/CIPAUSMY.cpy",
+  "IMSFUNCS": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy/IMSFUNCS.cpy",
+  "PADFLPCB": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy/PADFLPCB.CPY",
+  "PASFLPCB": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy/PASFLPCB.CPY",
+  "PAUTBPCB": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy/PAUTBPCB.CPY",
+  "COPAU00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy-bms/COPAU00.cpy",
+  "COPAU01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/cpy-bms/COPAU01.cpy",
+  "CSDB2RPY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-transaction-type-db2/cpy/CSDB2RPY.cpy",
+  "CSDB2RWY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-transaction-type-db2/cpy/CSDB2RWY.cpy",
+  "COTRTLI": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-transaction-type-db2/cpy-bms/COTRTLI.cpy",
+  "COTRTUP": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-transaction-type-db2/cpy-bms/COTRTUP.cpy",
+  "COADM02Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/COADM02Y.cpy",
+  "COCOM01Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/COCOM01Y.cpy",
+  "CODATECN": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CODATECN.cpy",
+  "COMEN02Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/COMEN02Y.cpy",
+  "COSTM01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/COSTM01.CPY",
+  "COTTL01Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/COTTL01Y.cpy",
+  "CSDAT01Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CSDAT01Y.cpy",
+  "CSLKPCDY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CSLKPCDY.cpy",
+  "CSMSG01Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CSMSG01Y.cpy",
+  "CSMSG02Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CSMSG02Y.cpy",
+  "CSSETATY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CSSETATY.cpy",
+  "CSSTRPFY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CSSTRPFY.cpy",
+  "CSUSR01Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CSUSR01Y.cpy",
+  "CSUTLDPY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CSUTLDPY.cpy",
+  "CSUTLDWY": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CSUTLDWY.cpy",
+  "CUSTREC": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CUSTREC.cpy",
+  "CVACT01Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVACT01Y.cpy",
+  "CVACT02Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVACT02Y.cpy",
+  "CVACT03Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVACT03Y.cpy",
+  "CVCRD01Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVCRD01Y.cpy",
+  "CVCUS01Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVCUS01Y.cpy",
+  "CVEXPORT": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVEXPORT.cpy",
+  "CVTRA01Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVTRA01Y.cpy",
+  "CVTRA02Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVTRA02Y.cpy",
+  "CVTRA03Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVTRA03Y.cpy",
+  "CVTRA04Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVTRA04Y.cpy",
+  "CVTRA05Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVTRA05Y.cpy",
+  "CVTRA06Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVTRA06Y.cpy",
+  "CVTRA07Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/CVTRA07Y.cpy",
+  "UNUSED1Y": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy/UNUSED1Y.cpy",
+  ".GITKEEP": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/.gitkeep",
+  "COACTUP": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COACTUP.CPY",
+  "COACTVW": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COACTVW.CPY",
+  "COADM01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COADM01.CPY",
+  "COBIL00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COBIL00.CPY",
+  "COCRDLI": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COCRDLI.CPY",
+  "COCRDSL": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COCRDSL.CPY",
+  "COCRDUP": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COCRDUP.CPY",
+  "COMEN01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COMEN01.CPY",
+  "CORPT00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/CORPT00.CPY",
+  "COSGN00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COSGN00.CPY",
+  "COTRN00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COTRN00.CPY",
+  "COTRN01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COTRN01.CPY",
+  "COTRN02": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COTRN02.CPY",
+  "COUSR00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COUSR00.CPY",
+  "COUSR01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COUSR01.CPY",
+  "COUSR02": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COUSR02.CPY",
+  "COUSR03": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/cpy-bms/COUSR03.CPY"
+ },
+ "maps": {
+  "COPAU00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/bms/COPAU00.bms",
+  "COPAU01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-authorization-ims-db2-mq/bms/COPAU01.bms",
+  "COTRTLI": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-transaction-type-db2/bms/COTRTLI.bms",
+  "COTRTUP": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/app-transaction-type-db2/bms/COTRTUP.bms",
+  "COACTUP": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COACTUP.bms",
+  "COACTVW": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COACTVW.bms",
+  "COADM01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COADM01.bms",
+  "COBIL00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COBIL00.bms",
+  "COCRDLI": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COCRDLI.bms",
+  "COCRDSL": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COCRDSL.bms",
+  "COCRDUP": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COCRDUP.bms",
+  "COMEN01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COMEN01.bms",
+  "CORPT00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/CORPT00.bms",
+  "COSGN00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COSGN00.bms",
+  "COTRN00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COTRN00.bms",
+  "COTRN01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COTRN01.bms",
+  "COTRN02": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COTRN02.bms",
+  "COUSR00": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COUSR00.bms",
+  "COUSR01": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COUSR01.bms",
+  "COUSR02": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COUSR02.bms",
+  "COUSR03": "/home/user/sahid-alam/cobol-parity/spike/carddemo/app/bms/COUSR03.bms"
+ },
+ "jobs": {
+  "CBPAUP0J": [
+   {
+    "job": "CBPAUP0J",
+    "step": "STEP01",
+    "program": "DFSRRC00",
+    "parm": "BMP,CBPAUP0C,PSBPAUTB",
+    "dds": {
+     "STEPLIB": "IMS.SDFSRESL",
+     "DFSRESLB": "IMS.SDFSRESL",
+     "PROCLIB": "IMS.PROCLIB",
+     "DFSSEL": "IMS.SDFSRESL",
+     "IMS": "IMS.PSBLIB"
+    }
+   }
+  ],
+  "DBPAUTP0": [
+   {
+    "job": "DBPAUTP0",
+    "step": "STEPDEL",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {
+     "SYSUT1": "AWS.M2.CARDDEMO.IMSDATA.DBPAUTP0"
+    }
+   },
+   {
+    "job": "DBPAUTP0",
+    "step": "UNLOAD",
+    "program": "DFSRRC00",
+    "parm": "(ULU",
+    "dds": {
+     "STEPLIB": "OEMA.IMS.IMSP.SDFSRESL",
+     "DFSRESLB": "OEMA.IMS.IMSP.SDFSRESL",
+     "IMS": "OEM.IMS.IMSP.PSBLIB",
+     "DFSURGU1": "AWS.M2.CARDDEMO.IMSDATA.DBPAUTP0",
+     "DDPAUTP0": "OEM.IMS.IMSP.PAUTHDB",
+     "DDPAUTX0": "OEM.IMS.IMSP.PAUTHDBX",
+     "DFSVSAMP": "OEMPP.IMS.V15R01MB.PROCLIB",
+     "RECON1": "OEM.IMS.IMSP.RECON1",
+     "RECON2": "OEM.IMS.IMSP.RECON2",
+     "RECON3": "OEM.IMS.IMSP.RECON3"
+    }
+   }
+  ],
+  "LOADPADB": [
+   {
+    "job": "LOADPADB",
+    "step": "STEP01",
+    "program": "DFSRRC00",
+    "parm": "BMP,PAUDBLOD,PSBPAUTB",
+    "dds": {
+     "STEPLIB": "OEMA.IMS.IMSP.SDFSRESL",
+     "DFSRESLB": "OEMA.IMS.IMSP.SDFSRESL",
+     "IMS": "OEM.IMS.IMSP.PSBLIB",
+     "INFILE1": "AWS.M2.CARDDEMO.PAUTDB.ROOT.FILEO",
+     "INFILE2": "AWS.M2.CARDDEMO.PAUTDB.CHILD.FILEO",
+     "DFSVSAMP": "OEMPP.IMS.V15R01MB.PROCLIB"
+    }
+   }
+  ],
+  "UNLDGSAM": [
+   {
+    "job": "UNLDGSAM",
+    "step": "STEP01",
+    "program": "DFSRRC00",
+    "parm": "DLI,DBUNLDGS,DLIGSAMP,,,,,,,,,,,N",
+    "dds": {
+     "STEPLIB": "OEMA.IMS.IMSP.SDFSRESL",
+     "DFSRESLB": "OEMA.IMS.IMSP.SDFSRESL",
+     "IMS": "OEM.IMS.IMSP.PSBLIB",
+     "PASFILOP": "AWS.M2.CARDDEMO.PAUTDB.ROOT.GSAM",
+     "PADFILOP": "AWS.M2.CARDDEMO.PAUTDB.CHILD.GSAM",
+     "DDPAUTP0": "OEM.IMS.IMSP.PAUTHDB",
+     "DDPAUTX0": "OEM.IMS.IMSP.PAUTHDBX",
+     "DFSVSAMP": "OEMPP.IMS.V15R01MB.PROCLIB"
+    }
+   }
+  ],
+  "UNLDPADB": [
+   {
+    "job": "UNLDPADB",
+    "step": "STEP0",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {
+     "DD1": "AWS.M2.CARDDEMO.PAUTDB.ROOT.FILEO",
+     "DD2": "AWS.M2.CARDDEMO.PAUTDB.CHILD.FILEO"
+    }
+   },
+   {
+    "job": "UNLDPADB",
+    "step": "STEP01",
+    "program": "DFSRRC00",
+    "parm": "DLI,PAUDBUNL,PAUTBUNL,,,,,,,,,,,N",
+    "dds": {
+     "STEPLIB": "OEMA.IMS.IMSP.SDFSRESL",
+     "DFSRESLB": "OEMA.IMS.IMSP.SDFSRESL",
+     "IMS": "OEM.IMS.IMSP.PSBLIB",
+     "OUTFIL1": "AWS.M2.CARDDEMO.PAUTDB.ROOT.FILEO",
+     "OUTFIL2": "AWS.M2.CARDDEMO.PAUTDB.CHILD.FILEO",
+     "DDPAUTP0": "OEM.IMS.IMSP.PAUTHDB",
+     "DDPAUTX0": "OEM.IMS.IMSP.PAUTHDBX",
+     "DFSVSAMP": "OEMPP.IMS.V15R01MB.PROCLIB"
+    }
+   }
+  ],
+  "CREADB2": [
+   {
+    "job": "CREADB2",
+    "step": "FREEPLN",
+    "program": "IKJEFT01",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "OEM.DB2.DAZ1.SDSNEXIT"
+    }
+   },
+   {
+    "job": "CREADB2",
+    "step": "CRCRDDB",
+    "program": "IKJEFT01",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "OEM.DB2."
+    }
+   },
+   {
+    "job": "CREADB2",
+    "step": "LDTTYPE",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CREADB2",
+    "step": "RUNTEP2",
+    "program": "IKJEFT01",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "OEM.DB2."
+    }
+   },
+   {
+    "job": "CREADB2",
+    "step": "LDTCCAT",
+    "program": "IKJEFT01",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "OEM.DB2."
+    }
+   }
+  ],
+  "MNTTRDB2": [
+   {
+    "job": "MNTTRDB2",
+    "step": "STEP1",
+    "program": "IKJEFT01",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "OEM.DB2.DAZ1.SDSNEXIT",
+     "DBRMLIB": "AWS.M2.CARDDEMO.DBRMLIB",
+     "INPFILE": "INPFILE"
+    }
+   }
+  ],
+  "TRANEXTR": [
+   {
+    "job": "TRANEXTR",
+    "step": "STEP10",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANEXTR",
+    "step": "STEP20",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANEXTR",
+    "step": "STEP30",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANEXTR",
+    "step": "STEP40",
+    "program": "IKJEFT01",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "OEM.DB2.DAZ1.RUNLIB.LOAD"
+    }
+   },
+   {
+    "job": "TRANEXTR",
+    "step": "STEP50",
+    "program": "IKJEFT01",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "OEM.DB2.DAZ1.RUNLIB.LOAD"
+    }
+   }
+  ],
+  "ACCTFILE": [
+   {
+    "job": "ACCTFILE",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "ACCTFILE",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "ACCTFILE",
+    "step": "STEP15",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "ACCTDATA": "AWS.M2.CARDDEMO.ACCTDATA.PS",
+     "ACCTVSAM": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS"
+    }
+   }
+  ],
+  "CARDFILE": [
+   {
+    "job": "CARDFILE",
+    "step": "CLCIFIL",
+    "program": "SDSF",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CARDFILE",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CARDFILE",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CARDFILE",
+    "step": "STEP15",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "CARDDATA": "AWS.M2.CARDDEMO.CARDDATA.PS",
+     "CARDVSAM": "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS"
+    }
+   },
+   {
+    "job": "CARDFILE",
+    "step": "STEP40",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CARDFILE",
+    "step": "STEP50",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CARDFILE",
+    "step": "STEP60",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CARDFILE",
+    "step": "OPCIFIL",
+    "program": "SDSF",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "CBADMCDJ": [
+   {
+    "job": "CBADMCDJ",
+    "step": "STEP1",
+    "program": "DFHCSDUP",
+    "parm": "CSD(READWRITE),PAGESIZE(60),NOCOMPAT",
+    "dds": {
+     "STEPLIB": "OEM.CICSTS.V05R06M0.CICS.SDFHLOAD",
+     "DFHCSD": "OEM.CICSTS.DFHCSD"
+    }
+   }
+  ],
+  "CBEXPORT": [
+   {
+    "job": "CBEXPORT",
+    "step": "STEP01",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CBEXPORT",
+    "step": "STEP02",
+    "program": "CBEXPORT",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "CUSTFILE": "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS",
+     "ACCTFILE": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS",
+     "XREFFILE": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+     "TRANSACT": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+     "CARDFILE": "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS",
+     "EXPFILE": "AWS.M2.CARDDEMO.EXPORT.DATA"
+    }
+   }
+  ],
+  "CBIMPORT": [
+   {
+    "job": "CBIMPORT",
+    "step": "STEP01",
+    "program": "CBIMPORT",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "EXPFILE": "AWS.M2.CARDDEMO.EXPORT.DATA",
+     "CUSTOUT": "AWS.M2.CARDDEMO.CUSTDATA.IMPORT",
+     "ACCTOUT": "AWS.M2.CARDDEMO.ACCTDATA.IMPORT",
+     "XREFOUT": "AWS.M2.CARDDEMO.CARDXREF.IMPORT",
+     "TRNXOUT": "AWS.M2.CARDDEMO.TRANSACT.IMPORT",
+     "ERROUT": "AWS.M2.CARDDEMO.IMPORT.ERRORS"
+    }
+   }
+  ],
+  "CLOSEFIL": [
+   {
+    "job": "CLOSEFIL",
+    "step": "CLCIFIL",
+    "program": "SDSF",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "COMBTRAN": [
+   {
+    "job": "COMBTRAN",
+    "step": "STEP05R",
+    "program": "SORT",
+    "parm": "",
+    "dds": {
+     "SORTIN": "AWS.M2.CARDDEMO.TRANSACT.BKUP",
+     "SORTOUT": "AWS.M2.CARDDEMO.TRANSACT.COMBINED"
+    }
+   },
+   {
+    "job": "COMBTRAN",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "TRANSACT": "AWS.M2.CARDDEMO.TRANSACT.COMBINED",
+     "TRANVSAM": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+    }
+   }
+  ],
+  "CREASTMT": [
+   {
+    "job": "CREASTMT",
+    "step": "DELDEF01",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CREASTMT",
+    "step": "STEP010",
+    "program": "SORT",
+    "parm": "",
+    "dds": {
+     "SORTIN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+     "SORTOUT": "AWS.M2.CARDDEMO.TRXFL.SEQ"
+    }
+   },
+   {
+    "job": "CREASTMT",
+    "step": "STEP020",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "INFILE": "AWS.M2.CARDDEMO.TRXFL.SEQ",
+     "OUTFILE": "AWS.M2.CARDDEMO.TRXFL.VSAM.KSDS"
+    }
+   },
+   {
+    "job": "CREASTMT",
+    "step": "STEP030",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {
+     "HTMLFILE": "AWS.M2.CARDDEMO.STATEMNT.HTML",
+     "STMTFILE": "AWS.M2.CARDDEMO.STATEMNT.PS"
+    }
+   },
+   {
+    "job": "CREASTMT",
+    "step": "STEP040",
+    "program": "CBSTM03A",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "TRNXFILE": "AWS.M2.CARDDEMO.TRXFL.VSAM.KSDS",
+     "XREFFILE": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+     "ACCTFILE": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS",
+     "CUSTFILE": "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS",
+     "STMTFILE": "AWS.M2.CARDDEMO.STATEMNT.PS",
+     "HTMLFILE": "AWS.M2.CARDDEMO.STATEMNT.HTML"
+    }
+   }
+  ],
+  "CUSTFILE": [
+   {
+    "job": "CUSTFILE",
+    "step": "CLCIFIL",
+    "program": "SDSF",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CUSTFILE",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CUSTFILE",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CUSTFILE",
+    "step": "STEP15",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "CUSTDATA": "AWS.M2.CARDDEMO.CUSTDATA.PS",
+     "CUSTVSAM": "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS"
+    }
+   },
+   {
+    "job": "CUSTFILE",
+    "step": "OPCIFIL",
+    "program": "SDSF",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "DALYREJS": [
+   {
+    "job": "DALYREJS",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "DEFCUST": [
+   {
+    "job": "DEFCUST",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "DEFCUST",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "DEFGDGB": [
+   {
+    "job": "DEFGDGB",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "DEFGDGD": [
+   {
+    "job": "DEFGDGD",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "DEFGDGD",
+    "step": "STEP20",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {
+     "SYSUT1": "AWS.M2.CARDDEMO.TRANTYPE.PS",
+     "SYSUT2": "AWS.M2.CARDDEMO.TRANTYPE.BKUP"
+    }
+   },
+   {
+    "job": "DEFGDGD",
+    "step": "STEP30",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "DEFGDGD",
+    "step": "STEP40",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {
+     "SYSUT1": "AWS.M2.CARDDEMO.TRANCATG.PS",
+     "SYSUT2": "AWS.M2.CARDDEMO.TRANCATG.PS.BKUP"
+    }
+   },
+   {
+    "job": "DEFGDGD",
+    "step": "STEP50",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "DEFGDGD",
+    "step": "STEP60",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {
+     "SYSUT1": "AWS.M2.CARDDEMO.DISCGRP.PS",
+     "SYSUT2": "AWS.M2.CARDDEMO.DISCGRP.BKUP"
+    }
+   }
+  ],
+  "DISCGRP": [
+   {
+    "job": "DISCGRP",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "DISCGRP",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "DISCGRP",
+    "step": "STEP15",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "DISCGRP": "AWS.M2.CARDDEMO.DISCGRP.PS",
+     "DISCVSAM": "AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS"
+    }
+   }
+  ],
+  "DUSRSECJ": [
+   {
+    "job": "DUSRSECJ",
+    "step": "PREDEL",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {
+     "DD01": "AWS.M2.CARDDEMO.USRSEC.PS"
+    }
+   },
+   {
+    "job": "DUSRSECJ",
+    "step": "STEP01",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {
+     "SYSUT2": "AWS.M2.CARDDEMO.USRSEC.PS"
+    }
+   },
+   {
+    "job": "DUSRSECJ",
+    "step": "STEP02",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "DUSRSECJ",
+    "step": "STEP03",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "IN": "AWS.M2.CARDDEMO.USRSEC.PS",
+     "OUT": "AWS.M2.CARDDEMO.USRSEC.VSAM.KSDS"
+    }
+   }
+  ],
+  "ESDSRRDS": [
+   {
+    "job": "ESDSRRDS",
+    "step": "PREDEL",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {
+     "DD01": "AWS.M2.CARDDEMO.ESDSRRDS.PS"
+    }
+   },
+   {
+    "job": "ESDSRRDS",
+    "step": "STEP01",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {
+     "SYSUT2": "AWS.M2.CARDDEMO.ESDSRRDS.PS"
+    }
+   },
+   {
+    "job": "ESDSRRDS",
+    "step": "STEP02",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "ESDSRRDS",
+    "step": "STEP03",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "IN": "AWS.M2.CARDDEMO.ESDSRRDS.PS",
+     "OUT": "AWS.M2.CARDDEMO.USRSEC.VSAM.ESDS"
+    }
+   },
+   {
+    "job": "ESDSRRDS",
+    "step": "STEP04",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "ESDSRRDS",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "IN": "AWS.M2.CARDDEMO.ESDSRRDS.PS",
+     "OUT": "AWS.M2.CARDDEMO.USRSEC.VSAM.RRDS"
+    }
+   }
+  ],
+  "FTPJCLS": [
+   {
+    "job": "FTPJCLS",
+    "step": "STEP1",
+    "program": "FTP",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "INTCALC": [
+   {
+    "job": "INTCALC",
+    "step": "STEP15",
+    "program": "CBACT04C",
+    "parm": "2022071800",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "TCATBALF": "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS",
+     "XREFFILE": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+     "XREFFIL1": "AWS.M2.CARDDEMO.CARDXREF.VSAM.AIX.PATH",
+     "ACCTFILE": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS",
+     "DISCGRP": "AWS.M2.CARDDEMO.DISCGRP.VSAM.KSDS",
+     "TRANSACT": "AWS.M2.CARDDEMO.SYSTRAN"
+    }
+   }
+  ],
+  "INTRDRJ1": [
+   {
+    "job": "INTRDRJ1",
+    "step": "IDCAMS",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "IN": "AWS.M2.CARDEMO.FTP.TEST",
+     "OUT": "AWS.M2.CARDEMO.FTP.TEST.BKUP"
+    }
+   },
+   {
+    "job": "INTRDRJ1",
+    "step": "STEP01",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {
+     "SYSUT1": "AWS.M2.CARDDEMO.JCL"
+    }
+   }
+  ],
+  "INTRDRJ2": [
+   {
+    "job": "INTRDRJ2",
+    "step": "IDCAMS",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "IN": "AWS.M2.CARDEMO.FTP.TEST.BKUP",
+     "OUT": "AWS.M2.CARDEMO.FTP.TEST.BKUP.INTRDR"
+    }
+   }
+  ],
+  "OPENFIL": [
+   {
+    "job": "OPENFIL",
+    "step": "OPCIFIL",
+    "program": "SDSF",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "POSTTRAN": [
+   {
+    "job": "POSTTRAN",
+    "step": "STEP15",
+    "program": "CBTRN02C",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "TRANFILE": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+     "DALYTRAN": "AWS.M2.CARDDEMO.DALYTRAN.PS",
+     "XREFFILE": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+     "DALYREJS": "AWS.M2.CARDDEMO.DALYREJS",
+     "ACCTFILE": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS",
+     "TCATBALF": "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS"
+    }
+   }
+  ],
+  "PRTCATBL": [
+   {
+    "job": "PRTCATBL",
+    "step": "DELDEF",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {
+     "THEFILE": "AWS.M2.CARDDEMO.TCATBALF.REPT"
+    }
+   },
+   {
+    "job": "PRTCATBL",
+    "step": "STEP05R",
+    "program": "PROC=REPROC",
+    "parm": "",
+    "dds": {
+     "PRC001.FILEIN": "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS",
+     "PRC001.FILEOUT": "AWS.M2.CARDDEMO.TCATBALF.BKUP"
+    }
+   },
+   {
+    "job": "PRTCATBL",
+    "step": "STEP10R",
+    "program": "SORT",
+    "parm": "",
+    "dds": {
+     "SORTIN": "AWS.M2.CARDDEMO.TCATBALF.BKUP",
+     "SORTOUT": "AWS.M2.CARDDEMO.TCATBALF.REPT"
+    }
+   }
+  ],
+  "READACCT": [
+   {
+    "job": "READACCT",
+    "step": "PREDEL",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {
+     "DD01": "AWS.M2.CARDDEMO.ACCTDATA.PSCOMP",
+     "DD02": "AWS.M2.CARDDEMO.ACCTDATA.ARRYPS",
+     "DD03": "AWS.M2.CARDDEMO.ACCTDATA.VBPS"
+    }
+   },
+   {
+    "job": "READACCT",
+    "step": "STEP05",
+    "program": "CBACT01C",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "ACCTFILE": "AWS.M2.CARDDEMO.ACCTDATA.VSAM.KSDS",
+     "OUTFILE": "AWS.M2.CARDDEMO.ACCTDATA.PSCOMP",
+     "ARRYFILE": "AWS.M2.CARDDEMO.ACCTDATA.ARRYPS",
+     "VBRCFILE": "AWS.M2.CARDDEMO.ACCTDATA.VBPS"
+    }
+   }
+  ],
+  "READCARD": [
+   {
+    "job": "READCARD",
+    "step": "STEP05",
+    "program": "CBACT02C",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "CARDFILE": "AWS.M2.CARDDEMO.CARDDATA.VSAM.KSDS"
+    }
+   }
+  ],
+  "READCUST": [
+   {
+    "job": "READCUST",
+    "step": "STEP05",
+    "program": "CBCUS01C",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "CUSTFILE": "AWS.M2.CARDDEMO.CUSTDATA.VSAM.KSDS"
+    }
+   }
+  ],
+  "READXREF": [
+   {
+    "job": "READXREF",
+    "step": "STEP05",
+    "program": "CBACT03C",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "XREFFILE": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+    }
+   }
+  ],
+  "REPTFILE": [
+   {
+    "job": "REPTFILE",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "TCATBALF": [
+   {
+    "job": "TCATBALF",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TCATBALF",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TCATBALF",
+    "step": "STEP15",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "TCATBAL": "AWS.M2.CARDDEMO.TCATBALF.PS",
+     "TCATBALV": "AWS.M2.CARDDEMO.TCATBALF.VSAM.KSDS"
+    }
+   }
+  ],
+  "TRANBKP": [
+   {
+    "job": "TRANBKP",
+    "step": "STEP05R",
+    "program": "PROC=REPROC",
+    "parm": "",
+    "dds": {
+     "PRC001.FILEIN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+     "PRC001.FILEOUT": "AWS.M2.CARDDEMO.TRANSACT.BKUP"
+    }
+   },
+   {
+    "job": "TRANBKP",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANBKP",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "TRANCATG": [
+   {
+    "job": "TRANCATG",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANCATG",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANCATG",
+    "step": "STEP15",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "TRANCATG": "AWS.M2.CARDDEMO.TRANCATG.PS",
+     "TCATVSAM": "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS"
+    }
+   }
+  ],
+  "TRANFILE": [
+   {
+    "job": "TRANFILE",
+    "step": "CLCIFIL",
+    "program": "SDSF",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANFILE",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANFILE",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANFILE",
+    "step": "STEP15",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "TRANSACT": "AWS.M2.CARDDEMO.DALYTRAN.PS.INIT",
+     "TRANVSAM": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS"
+    }
+   },
+   {
+    "job": "TRANFILE",
+    "step": "STEP20",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANFILE",
+    "step": "STEP25",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANFILE",
+    "step": "STEP30",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANFILE",
+    "step": "OPCIFIL",
+    "program": "SDSF",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "TRANIDX": [
+   {
+    "job": "TRANIDX",
+    "step": "STEP20",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANIDX",
+    "step": "STEP25",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANIDX",
+    "step": "STEP30",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "TRANREPT": [
+   {
+    "job": "TRANREPT",
+    "step": "STEP05R",
+    "program": "PROC=REPROC",
+    "parm": "",
+    "dds": {
+     "PRC001.FILEIN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+     "PRC001.FILEOUT": "AWS.M2.CARDDEMO.TRANSACT.BKUP"
+    }
+   },
+   {
+    "job": "TRANREPT",
+    "step": "STEP05R",
+    "program": "SORT",
+    "parm": "",
+    "dds": {
+     "SORTIN": "AWS.M2.CARDDEMO.TRANSACT.BKUP",
+     "SORTOUT": "AWS.M2.CARDDEMO.TRANSACT.DALY"
+    }
+   },
+   {
+    "job": "TRANREPT",
+    "step": "STEP10R",
+    "program": "CBTRN03C",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "TRANFILE": "AWS.M2.CARDDEMO.TRANSACT.DALY",
+     "CARDXREF": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+     "TRANTYPE": "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS",
+     "TRANCATG": "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS",
+     "DATEPARM": "AWS.M2.CARDDEMO.DATEPARM",
+     "TRANREPT": "AWS.M2.CARDDEMO.TRANREPT"
+    }
+   },
+   {
+    "job": "TRANREPT",
+    "step": "STEP01R",
+    "program": "PROC=REPROC",
+    "parm": "",
+    "dds": {
+     "PRC001.FILEIN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+     "PRC001.FILEOUT": "AWS.M2.CARDDEMO.TRANSACT.BKUP"
+    }
+   },
+   {
+    "job": "TRANREPT",
+    "step": "STEP05R",
+    "program": "SORT",
+    "parm": "",
+    "dds": {
+     "SORTIN": "AWS.M2.CARDDEMO.TRANSACT.BKUP",
+     "SORTOUT": "AWS.M2.CARDDEMO.TRANSACT.DALY"
+    }
+   },
+   {
+    "job": "TRANREPT",
+    "step": "STEP10R",
+    "program": "CBTRN03C",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB",
+     "TRANFILE": "AWS.M2.CARDDEMO.TRANSACT.DALY",
+     "CARDXREF": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS",
+     "TRANTYPE": "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS",
+     "TRANCATG": "AWS.M2.CARDDEMO.TRANCATG.VSAM.KSDS",
+     "DATEPARM": "AWS.M2.CARDDEMO.DATEPARM",
+     "TRANREPT": "AWS.M2.CARDDEMO.TRANREPT"
+    }
+   }
+  ],
+  "TRANTYPE": [
+   {
+    "job": "TRANTYPE",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANTYPE",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "TRANTYPE",
+    "step": "STEP15",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "TRANTYPE": "AWS.M2.CARDDEMO.TRANTYPE.PS",
+     "TTYPVSAM": "AWS.M2.CARDDEMO.TRANTYPE.VSAM.KSDS"
+    }
+   }
+  ],
+  "TXT2PDF1": [
+   {
+    "job": "TXT2PDF1",
+    "step": "TXT2PDF",
+    "program": "IKJEFT1B",
+    "parm": "('')",
+    "dds": {
+     "STEPLIB": "AWS.M2.LBD.TXT2PDF.LOAD",
+     "SYSEXEC": "AWS.M2.LBD.TXT2PDF.EXEC",
+     "INDD": "AWS.M2.CARDDEMO.STATEMNT.PS"
+    }
+   }
+  ],
+  "WAITSTEP": [
+   {
+    "job": "WAITSTEP",
+    "step": "WAIT",
+    "program": "COBSWAIT",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "AWS.M2.CARDDEMO.LOADLIB"
+    }
+   }
+  ],
+  "XREFFILE": [
+   {
+    "job": "XREFFILE",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "XREFFILE",
+    "step": "STEP10",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "XREFFILE",
+    "step": "STEP15",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "XREFDATA": "AWS.M2.CARDDEMO.CARDXREF.PS",
+     "XREFVSAM": "AWS.M2.CARDDEMO.CARDXREF.VSAM.KSDS"
+    }
+   },
+   {
+    "job": "XREFFILE",
+    "step": "STEP20",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "XREFFILE",
+    "step": "STEP25",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "XREFFILE",
+    "step": "STEP30",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "REPROC": [
+   {
+    "job": "REPROC",
+    "step": "PRC001",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "FILEIN": "NULLFILE",
+     "FILEOUT": "NULLFILE"
+    }
+   }
+  ],
+  "CNJBATMP": [
+   {
+    "job": "CNJBATMP",
+    "step": "BATCMP",
+    "program": "BUILDBAT",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "CBLDBMS": [
+   {
+    "job": "CBLDBMS",
+    "step": "STEP1",
+    "program": "BUILDBMS",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CBLDBMS",
+    "step": "SDSF1",
+    "program": "SDSF",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "CICCMP": [
+   {
+    "job": "CICCMP",
+    "step": "CICSCMP",
+    "program": "BUILDONL",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "CICCMP",
+    "step": "NEWCOPY",
+    "program": "SDSF",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "CIDBCMP": [
+   {
+    "job": "CIDBCMP",
+    "step": "CICSCMP",
+    "program": "BLDCIDB2",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "IMSMQCMP": [
+   {
+    "job": "IMSMQCMP",
+    "step": "TRN",
+    "program": "DFHECP1$",
+    "parm": "CICS,DLI,COBOL3",
+    "dds": {}
+   },
+   {
+    "job": "IMSMQCMP",
+    "step": "COBOL",
+    "program": "IGYCRCTL",
+    "parm": "NODYNAM,OBJECT,RENT,APOST,MAP,XREF",
+    "dds": {
+     "STEPLIB": "IGY.SIGYCOMP.V63",
+     "SYSLIB": "CEE.SCEESAMP"
+    }
+   },
+   {
+    "job": "IMSMQCMP",
+    "step": "COPYIMS",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "IMSMQCMP",
+    "step": "COPYLINK",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "IMSMQCMP",
+    "step": "COPYMQ",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "IMSMQCMP",
+    "step": "LKED",
+    "program": "IEWL",
+    "parm": "LIST,XREF",
+    "dds": {
+     "SYSLIB": "SYS1.LINKLIB"
+    }
+   }
+  ],
+  "LISTFILS": [
+   {
+    "job": "LISTFILS",
+    "step": "STEP01",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {
+     "DD1": "AWS.M2.CARDDEMO.LISTCAT"
+    }
+   },
+   {
+    "job": "LISTFILS",
+    "step": "STEP05",
+    "program": "IDCAMS",
+    "parm": "",
+    "dds": {
+     "SYSPRINT": "AWS.M2.CARDDEMO.LISTCAT"
+    }
+   }
+  ],
+  "RACFCMDS": [
+   {
+    "job": "RACFCMDS",
+    "step": "TSOBAT",
+    "program": "IKJEFT01",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "REPRTEST": [
+   {
+    "job": "REPRTEST",
+    "step": "STEP05",
+    "program": "PROC=REPROC",
+    "parm": "",
+    "dds": {
+     "PRC001.FILEIN": "AWS.M2.CARDDEMO.TRANSACT.VSAM.KSDS",
+     "PRC001.FILEOUT": "AWS.M2.CARDDEMO.TRANSACT.BKUP"
+    }
+   }
+  ],
+  "SORTTEST": [
+   {
+    "job": "SORTTEST",
+    "step": "STEP05R",
+    "program": "SORT",
+    "parm": "",
+    "dds": {
+     "SORTIN": "AWS.M2.CARDDEMO.TRANSACT.BKUP",
+     "SORTOUT": "AWS.M2.CARDDEMO.TRANSACT.DALY"
+    }
+   }
+  ],
+  "BLDCIDB2": [
+   {
+    "job": "BLDCIDB2",
+    "step": "PRECMP",
+    "program": "DSNHPC",
+    "parm": "HOST(IBMCOB),XREF,SOURCE,FLAG(I),APOST",
+    "dds": {}
+   },
+   {
+    "job": "BLDCIDB2",
+    "step": "TRN",
+    "program": "DFHECP1$",
+    "parm": "NOSEQ",
+    "dds": {}
+   },
+   {
+    "job": "BLDCIDB2",
+    "step": "COBOL",
+    "program": "IGYCRCTL",
+    "parm": "RENT,NODYNAM,NOSEQ",
+    "dds": {}
+   },
+   {
+    "job": "BLDCIDB2",
+    "step": "LKED",
+    "program": "HEWL",
+    "parm": "",
+    "dds": {
+     "SYSLIB": "ISP.SISPLOAD"
+    }
+   },
+   {
+    "job": "BLDCIDB2",
+    "step": "BINDPK",
+    "program": "IKJEFT01",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "OEM.DB2.DAZ1.SDSNEXIT"
+    }
+   },
+   {
+    "job": "BLDCIDB2",
+    "step": "BINDPL",
+    "program": "IKJEFT01",
+    "parm": "",
+    "dds": {
+     "STEPLIB": "OEM.DB2.DAZ1.SDSNEXIT"
+    }
+   }
+  ],
+  "BUILDBAT": [
+   {
+    "job": "BUILDBAT",
+    "step": "COMPILE",
+    "program": "IGYCRCTL",
+    "parm": "(APOST",
+    "dds": {
+     "SYSLIB": "CEE.SCEESAMP"
+    }
+   },
+   {
+    "job": "BUILDBAT",
+    "step": "CBLPRINT",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "BUILDBAT",
+    "step": "LKED",
+    "program": "HEWL",
+    "parm": "LIST,XREF",
+    "dds": {
+     "SYSLIB": "SYS1.LINKLIB"
+    }
+   }
+  ],
+  "BUILDBMS": [
+   {
+    "job": "BUILDBMS",
+    "step": "PRINT",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "BUILDBMS",
+    "step": "MAP",
+    "program": "ASMA90",
+    "parm": "SYSPARM(MAP),DECK,NOLOAD",
+    "dds": {
+     "SYSLIB": "SYS1.MACLIB"
+    }
+   },
+   {
+    "job": "BUILDBMS",
+    "step": "LKED",
+    "program": "HEWL",
+    "parm": "LIST,LET,XREF",
+    "dds": {}
+   },
+   {
+    "job": "BUILDBMS",
+    "step": "DSECT",
+    "program": "ASMA90",
+    "parm": "SYSPARM(DSECT),DECK,NOLOAD",
+    "dds": {
+     "SYSLIB": "SYS1.MACLIB"
+    }
+   },
+   {
+    "job": "BUILDBMS",
+    "step": "DISPLIST",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "BUILDBMS",
+    "step": "DELTEMP",
+    "program": "IEFBR14",
+    "parm": "",
+    "dds": {}
+   }
+  ],
+  "BUILDONL": [
+   {
+    "job": "BUILDONL",
+    "step": "COB",
+    "program": "IGYCRCTL",
+    "parm": "(CICS",
+    "dds": {
+     "SYSLIB": "CEE.SCEESAMP"
+    }
+   },
+   {
+    "job": "BUILDONL",
+    "step": "DISPLIST",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "BUILDONL",
+    "step": "COPYLINK",
+    "program": "IEBGENER",
+    "parm": "",
+    "dds": {}
+   },
+   {
+    "job": "BUILDONL",
+    "step": "LKED",
+    "program": "HEWL",
+    "parm": "LIST,XREF,LET,MAP,AMODE(31), RMODE(ANY)",
+    "dds": {
+     "SYSLIB": "SYS1.LINKLIB"
+    }
+   }
+  ]
+ },
+ "transids": {
+  "CPVD": "COPAUS1C",
+  "CPVS": "COPAUS0C",
+  "CP00": "COPAUA0C",
+  "CTLI": "COTRTLIC",
+  "CTTU": "COTRTUPC",
+  "CDRA": "COACCT01",
+  "CDRD": "CODATE01",
+  "CAUP": "COACTUPC",
+  "CAVW": "COACTVWC",
+  "CA00": "COADM01C",
+  "CB00": "COBIL00C",
+  "CCDL": "COCRDSLC",
+  "CCLI": "COCRDLIC",
+  "CCUP": "COCRDUPC",
+  "CC00": "COSGN00C",
+  "CDV1": "COCRDSEC",
+  "CM00": "COMEN01C",
+  "CR00": "CORPT00C",
+  "CT00": "COTRN00C",
+  "CT01": "COTRN01C",
+  "CT02": "COTRN02C",
+  "CU00": "COUSR00C",
+  "CU01": "COUSR01C",
+  "CU02": "COUSR02C",
+  "CU03": "COUSR03C"
+ }
+}

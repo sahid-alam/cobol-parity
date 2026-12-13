@@ -333,13 +333,26 @@ java -jar target/app.jar cics COSGN00C # a CICS program on the console
 def seed_data(cb: Codebase, out: Path, data_dir: Path) -> list[str]:
     """Copy sample data files to data/<DSN>.txt for every JCL DSN whose name contains the file's stem."""
     files = {f.stem.upper(): f for f in data_dir.rglob("*") if f.is_file()}
+
+    def squash(w: str) -> str:
+        return re.sub(r"[AEIOU]", "", w)
+
+    def match(parts: set[str]):
+        for stem, f in files.items():
+            if stem in parts:
+                return f
+        for stem, f in files.items():  # TCATBAL ~ TCATBALF, DAILYTRAN ~ DALYTRAN
+            if any(len(p) >= 5 and (p.startswith(stem) or squash(p) == squash(stem)) for p in parts):
+                return f
+        return None
+
     dest, seeded = out / "data", []
     dest.mkdir(exist_ok=True)
     for steps in cb.jobs.values():
         for s in steps:
             for dsn in s.dds.values():
                 parts = set(re.split(r"[.]", dsn))
-                hit = next((f for stem, f in files.items() if stem in parts), None)
+                hit = match(parts)
                 target = dest / f"{dsn}.txt"
                 if hit and not target.exists():
                     shutil.copy2(hit, target)

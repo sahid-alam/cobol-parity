@@ -10,10 +10,9 @@ import java.util.Arrays;
  *
  * <p>One byte per digit, {@code '0'..'9'}, the decimal point implied by the scale. A positive or
  * unsigned value is plain digits. A negative value adds 0x40 to the last digit: {@code '0'..'9'}
- * becomes {@code 'p'..'y'}, so -12.34 in S9(4)V99 is {@code 00123t}. EBCDIC overpunch ({@code '{'},
- * {@code 'A'..'I'}, {@code '}'}, {@code 'J'..'R'}) is not a GnuCOBOL ASCII encoding and is
- * rejected, as is any other non-digit byte: invalid numeric data throws by design, so it surfaces
- * as an rc/output mismatch instead of a silent difference.
+ * becomes {@code 'p'..'y'}, so -12.34 in S9(4)V99 is {@code 00123t}. EBCDIC-style overpunch
+ * ({@code '{'}, {@code 'A'..'I'} positive; {@code '}'}, {@code 'J'..'R'} negative), as found in
+ * mainframe data exports, is accepted when decoding. Any other non-digit byte throws by design.
  *
  * <p><b>Two store semantics; pick by COBOL statement.</b>
  *
@@ -62,6 +61,13 @@ public final class Zoned {
       return false;
     }
     if (signed && last >= 'p' && last <= 'y') {
+      return true;
+    }
+    // EBCDIC-style overpunch as found in mainframe data exports: {,A-I positive; },J-R negative
+    if (signed && (last == '{' || (last >= 'A' && last <= 'I'))) {
+      return false;
+    }
+    if (signed && (last == '}' || (last >= 'J' && last <= 'R'))) {
       return true;
     }
     throw invalid(buf, off, len);
@@ -239,9 +245,23 @@ public final class Zoned {
   private static BigInteger magnitude(byte[] buf, int off, int len) {
     char[] digits = new char[len];
     for (int i = 0; i < len; i++) {
-      digits[i] = (char) ('0' + (buf[off + i] & 0x0F));
+      digits[i] = (char) ('0' + digitOf(buf[off + i]));
     }
     return new BigInteger(new String(digits));
+  }
+
+  /** Digit value of one zoned byte (plain, ASCII sign 'p'..'y', or EBCDIC-style overpunch). */
+  public static int digitOf(byte b) {
+    if (b == '{' || b == '}') {
+      return 0;
+    }
+    if (b >= 'A' && b <= 'I') {
+      return b - 'A' + 1;
+    }
+    if (b >= 'J' && b <= 'R') {
+      return b - 'J' + 1;
+    }
+    return b & 0x0F; // '0'-'9' and 'p'-'y'
   }
 
   private static boolean isDigit(byte b) {
@@ -261,6 +281,6 @@ public final class Zoned {
             + " (hex "
             + hex
             + "); GnuCOBOL ASCII sign is the last digit + 0x40 ('p'..'y'),"
-            + " EBCDIC overpunch is not supported");
+            + " EBCDIC overpunch {,A-I,},J-R is also accepted");
   }
 }
