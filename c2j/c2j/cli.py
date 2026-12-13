@@ -17,7 +17,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from c2j import __version__
-from c2j.convert import build_project, convert
+from c2j.convert import build_project, convert, seed_data
 from c2j.llm import DEFAULT_MODEL, Claude, LLMError
 from c2j.scan import scan
 
@@ -115,6 +115,9 @@ def cmd_convert(a) -> int:
         th.join()
         live.update(render())
 
+    if a.data:
+        seeded = seed_data(cb, out, Path(a.data))
+        con.print(f"\n[bold]Seeded[/] {len(seeded)} JCL datasets from {a.data} into {out / 'data'}")
     con.print("\n[bold]Building the Java project[/] (Maven)…")
     ok, msg = build_project(out)
     if ok:
@@ -164,6 +167,7 @@ def main(argv=None) -> int:
     c.add_argument("--only", help="comma-separated program ids (others are kept from earlier runs)")
     c.add_argument("--package", help="Java package for programs")
     c.add_argument("--name", help="project/artifact name")
+    c.add_argument("--data", help="directory of sample data files to seed data/<DSN>.txt for JCL jobs")
     c.set_defaults(fn=cmd_convert)
     r = sub.add_parser("run", help="run the converted app: list | run PROG | job JOB | cics PROG")
     r.add_argument("project")

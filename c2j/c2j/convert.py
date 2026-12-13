@@ -330,6 +330,23 @@ java -jar target/app.jar cics COSGN00C # a CICS program on the console
 """)
 
 
+def seed_data(cb: Codebase, out: Path, data_dir: Path) -> list[str]:
+    """Copy sample data files to data/<DSN>.txt for every JCL DSN whose name contains the file's stem."""
+    files = {f.stem.upper(): f for f in data_dir.rglob("*") if f.is_file()}
+    dest, seeded = out / "data", []
+    dest.mkdir(exist_ok=True)
+    for steps in cb.jobs.values():
+        for s in steps:
+            for dsn in s.dds.values():
+                parts = set(re.split(r"[.]", dsn))
+                hit = next((f for stem, f in files.items() if stem in parts), None)
+                target = dest / f"{dsn}.txt"
+                if hit and not target.exists():
+                    shutil.copy2(hit, target)
+                    seeded.append(f"{dsn} <- {hit.name}")
+    return seeded
+
+
 def build_project(out: Path) -> tuple[bool, str]:
     """mvn package if Maven is there, else plain javac + jar."""
     if shutil.which("mvn"):
