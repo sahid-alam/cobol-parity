@@ -9,8 +9,8 @@ public final class Str {
   /**
    * {@code STRING part1 part2 ... DELIMITED BY SIZE INTO target}: the parts are written one after
    * another from the start of the field. Bytes after the last one written are left untouched (no
-   * space padding), so a target that started as low-values keeps 0x00 bytes in its tail (fact 5).
-   * Writing stops at the end of the field.
+   * space padding), so a target that started as low-values keeps 0x00 bytes in its tail. Writing
+   * stops at the end of the field.
    *
    * @param parts the sending items, each as its bytes in ISO-8859-1 (a numeric DISPLAY field
    *     contributes its digit bytes)

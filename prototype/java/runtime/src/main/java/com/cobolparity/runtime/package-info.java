@@ -9,9 +9,9 @@
  *   <li>{@code MOVE} to a zoned field: {@link com.cobolparity.runtime.Zoned#move}, {@link
  *       com.cobolparity.runtime.Zoned#moveFromAlpha} (PIC X source), {@link
  *       com.cobolparity.runtime.CobRecord#moveZoned}. The source sign is copied, even onto a zero
- *       ({@code MOVE -0.001} to S9(4)V99 is {@code 00000p}). {@code MOVE WS-MONTHLY-INT TO
- *       TRAN-AMT} must use {@code moveZoned} (or a byte copy): decoding to BigDecimal loses a
- *       negative zero.
+ *       ({@code MOVE -0.001} to S9(4)V99 is {@code 00000p}). A MOVE of a signed numeric field must
+ *       use {@code moveZoned} (or a byte copy) to keep the stored sign: decoding to BigDecimal
+ *       loses a negative zero.
  *   <li>COMPUTE, ADD, SUBTRACT results: {@link com.cobolparity.runtime.Zoned#encode}, {@link
  *       com.cobolparity.runtime.CobRecord#putZoned}, with {@link com.cobolparity.runtime.Num} for
  *       the arithmetic. The sign is taken after rounding or low-order truncation and before

@@ -9,7 +9,7 @@ import java.math.RoundingMode;
  * -std=ibm}.
  *
  * <p>Operands must carry their COBOL scale: a field value read with {@link Zoned#decode} has the
- * field's declared scale, and a literal is {@code new BigDecimal("1200")} (scale 0) or {@code new
+ * field's declared scale, and a literal is {@code new BigDecimal("12")} (scale 0) or {@code new
  * BigDecimal("1.50")} (scale 2). {@link BigDecimal#add}, {@link BigDecimal#subtract} and {@link
  * BigDecimal#multiply} then behave exactly like GnuCOBOL's {@code cob_decimal} operations; division
  * must go through {@link #div}.
@@ -27,8 +27,8 @@ import java.math.RoundingMode;
  * verified against GnuCOBOL 3.2 by the probes (A, B scale 2; C scale 0):
  *
  * <ul>
- *   <li>{@code (A * B) / 1200}: the product is exact and the quotient is the final result, so no
- *       truncation: {@code div(a.multiply(b), new BigDecimal("1200"))}.
+ *   <li>{@code (A * B) / L} (L an integer literal): the product is exact and the quotient is the
+ *       final result, so no truncation: {@code div(a.multiply(b), l)}.
  *   <li>{@code A / C * C} (C a data item): {@code align(div(a, c), dmax).multiply(c)}, with dmax 2,
  *       3 and 4.
  *   <li>{@code (A * B) / C * C} into V999: {@code align(div(a.multiply(b), c), 4).multiply(c)}.

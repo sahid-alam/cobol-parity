@@ -31,9 +31,9 @@ import java.util.TreeMap;
  *
  * <p>Not emulated (unsupported by design): OPEN/CLOSE state and the ACCESS MODE. Under ACCESS
  * SEQUENTIAL GnuCOBOL returns 21, not 22, for a WRITE with a repeated unique alternate key
- * (CONTRACTS fact 15); {@link #rewrite} does not check for a preceding READ; {@link #next} has one
- * cursor, starting at the first record, that random reads do not move and that never restarts. A
- * program relying on these needs more than this class.
+ * (probed); {@link #rewrite} does not check for a preceding READ; {@link #next} has one cursor,
+ * starting at the first record, that random reads do not move and that never restarts. A program
+ * relying on these needs more than this class.
  */
 public final class IndexedFile {
   private final int recordLength;

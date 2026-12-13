@@ -10,18 +10,18 @@ import java.util.Arrays;
  *
  * <p>One byte per digit, {@code '0'..'9'}, the decimal point implied by the scale. A positive or
  * unsigned value is plain digits. A negative value adds 0x40 to the last digit: {@code '0'..'9'}
- * becomes {@code 'p'..'y'}, so -12.34 in S9(4)V99 is {@code 00123t} (CONTRACTS fact 1). EBCDIC
- * overpunch ({@code '{'}, {@code 'A'..'I'}, {@code '}'}, {@code 'J'..'R'}) is not a GnuCOBOL ASCII
- * encoding and is rejected (fact 2), as is any other non-digit byte: invalid numeric data throws by
- * design, so it surfaces as an rc/output mismatch instead of a silent difference.
+ * becomes {@code 'p'..'y'}, so -12.34 in S9(4)V99 is {@code 00123t}. EBCDIC overpunch ({@code '{'},
+ * {@code 'A'..'I'}, {@code '}'}, {@code 'J'..'R'}) is not a GnuCOBOL ASCII encoding and is
+ * rejected, as is any other non-digit byte: invalid numeric data throws by design, so it surfaces
+ * as an rc/output mismatch instead of a silent difference.
  *
  * <p><b>Two store semantics; pick by COBOL statement.</b>
  *
  * <ul>
  *   <li><b>MOVE rules</b>: {@link #move} (field or numeric literal source), {@link #moveFromAlpha}
  *       (PIC X source), {@link CobRecord#moveZoned}. Digits are aligned and truncated; the source
- *       sign is copied even when only zeros remain (negative zero). {@code MOVE WS-MONTHLY-INT TO
- *       TRAN-AMT} must use one of these (or a byte copy), never decode-then-encode.
+ *       sign is copied even when only zeros remain (negative zero). A MOVE of a signed numeric
+ *       field must use one of these (or a byte copy), never decode-then-encode.
  *   <li><b>Arithmetic store rules</b>: {@link #encode}, {@link CobRecord#putZoned}, for the result
  *       of COMPUTE, ADD, SUBTRACT, MULTIPLY, DIVIDE. The sign is taken after the low-order
  *       truncation or rounding, so -0.04 stored in S9(3)V9 is positive {@code 0000}; it is taken

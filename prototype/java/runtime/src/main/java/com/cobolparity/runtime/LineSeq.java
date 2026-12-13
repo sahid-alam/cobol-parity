@@ -13,8 +13,8 @@ import java.util.List;
  *
  * <ul>
  *   <li>A record ends at {@code \n}; a {@code \r} right before it is dropped (CRLF files).
- *   <li>A short line is padded with spaces to the record length (fact 9); an empty line is a record
- *       of spaces.
+ *   <li>A short line is padded with spaces to the record length; an empty line is a record of
+ *       spaces.
  *   <li>A trailing newline does not start another record; an empty file has no records; a short
  *       last line without a newline is a normal record.
  *   <li>Tab, backspace, form feed, SI and ESC are ordinary data bytes, as are bytes 0x7F..0xFF.

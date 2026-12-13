@@ -4,15 +4,16 @@ import java.io.PrintStream;
 import java.util.function.IntConsumer;
 
 /**
- * The abend path: CardDemo's {@code CALL 'CEE3ABD' USING ABCODE, TIMING}, as the harness stub
- * ({@code cobol/CEE3ABD.cbl}) implements it, followed by GnuCOBOL's implicit CLOSE at STOP RUN.
+ * The abend path: {@code CALL 'CEE3ABD' USING abcode, timing}, as the harness stub ({@code
+ * cobol/CEE3ABD.cbl}) implements it, followed by GnuCOBOL's implicit CLOSE at STOP RUN.
  *
- * <p>The whole sequence, as cobc runs it (CONTRACTS fact 11):
+ * <p>The whole sequence, as cobc runs it:
  *
  * <ol>
- *   <li>The program itself DISPLAYs {@code ABENDING PROGRAM} (9999-ABEND-PROGRAM); translate that
- *       with {@link Display#line}.
- *   <li>The stub DISPLAYs {@code ABEND } and ABCODE as S9(9) COMP: {@code ABEND +0000000999}.
+ *   <li>Whatever the program itself DISPLAYs before the CALL is translated with {@link
+ *       Display#line}.
+ *   <li>The stub DISPLAYs {@code ABEND } and the abend code as S9(9) COMP: code 42 gives {@code
+ *       ABEND +0000000042}.
  *   <li>STOP RUN RETURNING 16: libcob closes every open file, so records written before the abend
  *       stay in the output files, and an I-O indexed file keeps its rewrites (the harness then
  *       unloads it).
