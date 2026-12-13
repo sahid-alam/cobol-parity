@@ -1,0 +1,45 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+defaults:
+  run:
+    working-directory: prototype
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e '.[dev]'
+      - run: ruff check . && ruff format --check .
+      - run: pytest -q
+
+  java:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: mvn -B -q verify
+        working-directory: prototype/java
+
+  parity:
+    # End-to-end: GnuCOBOL (reference) vs Java on every generated dataset.
+    needs: [python, java]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: sudo apt-get update && sudo apt-get install -y gnucobol3
+      - run: pip install -e '.[dev]'
+      - name: verify COBOL vs Java
+        if: hashFiles('prototype/parity/compare.py') != ''
+        run: parity gen CBACT04C && parity verify CBACT04C && parity faults CBACT04C

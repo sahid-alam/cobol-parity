@@ -1,0 +1,25 @@
+{
+  "program": "CBACT04C",
+  "title": "Monthly interest calculation (AWS CardDemo batch)",
+  "source": "spike/carddemo/app/cbl/CBACT04C.cbl",
+  "copybooks": "spike/carddemo/app/cpy",
+  "cobc_flags": ["-std=ibm"],
+  "driver": "cobol/DRV04.cbl",
+  "extra_cobol": ["cobol/CEE3ABD.cbl"],
+  "parm_date": "2022071800",
+  "java_main": "com.cobolparity.app.Cbact04c",
+  "files": [
+    {"name": "tcatbal",  "dd": "TCATBALF", "copybook": "CVTRA01Y", "record": "TRAN-CAT-BAL-RECORD", "length": 50,
+     "organization": "indexed", "role": "input", "key": [0, 17], "loader": "cobol/LD_tcatbal.cbl"},
+    {"name": "cardxref", "dd": "XREFFILE", "copybook": "CVACT03Y", "record": "CARD-XREF-RECORD", "length": 50,
+     "organization": "indexed", "role": "input", "key": [0, 16], "alt_key": [25, 11], "loader": "cobol/LD_cardxref.cbl"},
+    {"name": "acctdata", "dd": "ACCTFILE", "copybook": "CVACT01Y", "record": "ACCOUNT-RECORD", "length": 300,
+     "organization": "indexed", "role": "in-out", "key": [0, 11], "loader": "cobol/LD_acctdata.cbl",
+     "unloader": "cobol/UL_acctdata.cbl", "output": "acct.out", "java_output_env": "ACCTOUT"},
+    {"name": "discgrp",  "dd": "DISCGRP", "copybook": "CVTRA02Y", "record": "DIS-GROUP-RECORD", "length": 50,
+     "organization": "indexed", "role": "input", "key": [0, 16], "loader": "cobol/LD_discgrp.cbl"},
+    {"name": "transact", "dd": "TRANSACT", "copybook": "CVTRA05Y", "record": "TRAN-RECORD", "length": 350,
+     "organization": "sequential", "role": "output", "output": "transact.out",
+     "mask": [[278, 330, "TRAN-ORIG-TS/TRAN-PROC-TS: wall-clock timestamps"]]}
+  ]
+}

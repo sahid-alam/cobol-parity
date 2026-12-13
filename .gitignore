@@ -9,3 +9,11 @@ spike/harness/*
 ppt/PS07_*
 ppt/CODERED'26 PPT Template.pptx.pdf
 ppt/CR'26 Round 2 Presentation Template.pptx
+# prototype build output
+prototype/.venv/
+prototype/out/
+prototype/java/**/target/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
