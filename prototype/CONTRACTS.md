@@ -19,7 +19,7 @@ Paths are relative to `prototype/` unless they start with `spike/`, which is `<r
 1. **Zoned decimal sign (ASCII convention).** Positive and unsigned values are plain digits. Negative values store the last digit + 0x40: `0`→`p` … `9`→`y`, e.g. −12.34 in S9(4)V99 is `00123t`.
 2. **EBCDIC overpunch is not decoded.** `{`, `A`–`I`, `}`, `J`–`R` (used in CardDemo's own ASCII data files) give garbage. Test data must use fact 1's encoding.
 3. **Store without ROUNDED truncates toward zero:** 19.536 → 19.53, −24.6912 → −24.69.
-4. **Store without ON SIZE ERROR drops high-order digits silently:** 8333324999.916 into S9(9)V99 → 333324999.91. ADD into S9(10)V99: 10015824998.99 → 15824998.99.
+4. **Store without ON SIZE ERROR drops high-order digits silently:** 8333324999.916 into S9(9)V99 → 333324999.91. ADD into S9(10)V99: 10015824998.99 → 15824998.99. The sign is decided before that truncation, so an overflow to all zeros stays negative (`-1000` into S9(3)V9 → `000p`). COMPUTE decides the sign after low-order truncation (`-0.04` into S9(3)V9 → `0000`), while MOVE keeps the source sign (`-0.001` into S9(4)V99 → `00000p`).
 5. **WORKING-STORAGE without VALUE starts as low-values (0x00 bytes).** STRING leaves the rest of the target untouched. So TRAN-DESC after `'Int. for a/c ' + ACCT-ID` has 76 trailing 0x00 bytes, and the TRAN-RECORD FILLER (bytes 330–349) is 0x00.
 6. **Last-account quirk:** the main loop exits as soon as END-OF-FILE = 'Y', so `1050-UPDATE-ACCOUNT` never runs for the **last** account. Its balance and cycle credit/debit stay unchanged. The Java must reproduce this.
 7. **DEFAULT fallback:** a missing (group, type, cat) in DISCGRP gives status 23. It prints two DISPLAY lines and rereads with group `DEFAULT`.
@@ -60,10 +60,14 @@ Data integrity:
 ```python
 RunResult(program, dataset, side, rc, seconds, run_dir: Path, outputs: dict[str, Path], stdout: Path)
 FieldDiff(file, record, field, offset, length, cobol: str, java: str)
-Comparison(program, dataset, impl, files: dict[str, FileStats], stdout_equal: bool, diffs: list[FieldDiff])
+Comparison(program, dataset, impl, files: dict[str, FileStats], stdout_equal: bool, rc_cobol: int, rc_java: int, diffs: list[FieldDiff])
+    FieldDiff.file is the spec file name ("transact", "acctdata"); "stdout" for console lines
     FileStats(records_cobol, records_java, records_equal)
     .ok -> bool
-zoned.encode(value: Decimal, int_digits, scale, signed) -> str   # facts 1, 3, 4
+Fault(id, title, category, description)
+FaultResult(fault: Fault, caught: bool, first_diff: FieldDiff | None, detail: str)
+Translation(source: Path, cached: bool, seconds: float, provider: str, model: str)
+zoned.encode(value: Decimal, int_digits, scale, signed, *, move=False) -> str   # facts 1, 3, 4
 zoned.decode(text: str, scale, signed) -> Decimal
 ```
 
@@ -79,8 +83,8 @@ zoned.decode(text: str, scale, signed) -> Decimal
 | `parity/report.py` | D | `save_results(program, name, items) -> Path`; `build_report(program) -> Path`; rich rendering helpers used by cli |
 | `parity/javarun.py` | E | `build() -> Path` (mvn package, returns runtime jar); `compile_candidate(program, impl, source: Path) -> Path`; `run(program, dataset, impl="reference") -> RunResult` |
 | `parity/compare.py` | E | `compare(program, cobol: RunResult, java: RunResult) -> Comparison`; `verify(program, impl="reference", datasets=None) -> list[Comparison]` |
-| `parity/translate.py` | F | `translate(program, provider="claude", use_cache=True) -> Path` (Java source); cache in `cache/<PROGRAM>/` (committed) |
-| `parity/faults.py` | F | `FAULTS: list[Fault(id, title, category, patch)]`; `run_faults(program) -> list[FaultResult(fault, caught, first_diff)]` |
+| `parity/translate.py` | F | `translate(program, provider="claude", use_cache=True) -> Translation`; always writes the source to `out/<P>/impl/translated/<Class>.java` (that is `Translation.source`); cache in `cache/<PROGRAM>/` (committed) |
+| `parity/faults.py` | F | `FAULTS: list[Fault]`; `apply(program, fault_id) -> Path` (writes the patched source and compiles it to `impl/fault-<id>/classes`, so `verify --impl fault-<id>` works); `run_faults(program) -> list[FaultResult]` |
 
 Modules talk only through these functions and the §4 files. No module prints except `cli.py` and `report.py`. The others return data or raise `ParityError` from `parity/model.py`.
 
@@ -125,7 +129,8 @@ Modules talk only through these functions and the §4 files. No module prints ex
 ## 9. Git and review
 
 - One branch per package: `pkg/<letter>-<name>`. Stay inside the owned files; touch shared files only by asking the lead.
-- CLI exit codes: 0 all good, 1 behaviour mismatch or a planted fault not caught, 2 error (ParityError, build failure).
+- CLI exit codes: 0 all good, 1 behaviour mismatch, a planted fault not caught, or (for `report`) a verdict other than EQUIVALENT incl. INCOMPLETE, 2 error (ParityError, build failure).
+- The verdict EQUIVALENT requires: the translated implementation verified on every non-abend dataset currently on disk, equal rc, and a non-empty fault suite with every fault caught. Anything less is INCOMPLETE. Never show green on zero records compared.
 - Before handing back: `ruff check`, `ruff format --check`, `pytest`, `mvn -q verify` must all pass.
 - Handback note: what was built, how it was tested, and known gaps.
 - Every package then gets an independent review agent (code plus this contract only), then the lead's review, then merge.

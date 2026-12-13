@@ -16,7 +16,14 @@ CASES = [
     ("-33.30", 10, 2, True, "00000000333p"),
     ("0", 4, 2, True, "000000"),
     ("-5", 3, 0, False, "005"),  # unsigned keeps magnitude
+    ("-1000", 3, 1, True, "000p"),  # overflow to zero keeps the sign
+    ("-1000.04", 3, 1, True, "000p"),
+    ("-0.04", 3, 1, True, "0000"),  # COMPUTE: zero after low-order truncation is positive
 ]
+
+
+def test_move_keeps_source_sign():
+    assert zoned.encode(Decimal("-0.001"), 4, 2, True, move=True) == "00000p"
 
 
 @pytest.mark.parametrize(("value", "i", "s", "signed", "text"), CASES)
@@ -32,3 +39,9 @@ def test_roundtrip(text):
 def test_decode_rejects_ebcdic_overpunch():
     with pytest.raises(ParityError):
         zoned.decode("00123{", 2, True)
+
+
+@pytest.mark.parametrize("text", ["00123{", "0001²s", ""])
+def test_decode_rejects_non_ascii_and_empty(text):
+    with pytest.raises(ParityError):
+        zoned.decode(text, 2, True)
