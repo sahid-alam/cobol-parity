@@ -50,14 +50,14 @@ EquiMigrate has two halves:
 
 ```mermaid
 flowchart LR
-    A[COBOL repo<br/>programs · copybooks<br/>JCL · BMS · CSD] --> B[Scan<br/>dependency graph]
-    B --> C[Translate<br/>Claude, in parallel]
-    C --> D[Compile & repair<br/>errors back to the model]
-    D --> E[Sandboxed agent<br/>Docker, no network]
-    E --> F[Run every JCL job<br/>SORT · IDCAMS · CICS]
-    F --> G{parity<br/>COBOL vs Java<br/>byte compare}
-    G -- equal --> H[✅ Evidence report]
-    G -- differs --> I[❌ Field-level diff<br/>back to repair]
+    A["COBOL repo<br/>programs, copybooks,<br/>JCL, BMS, CSD"] --> B["Scan<br/>dependency graph"]
+    B --> C["Translate<br/>Claude, in parallel"]
+    C --> D["Compile and repair<br/>errors back to the model"]
+    D --> E["Sandboxed agent<br/>Docker, no network"]
+    E --> F["Run every JCL job<br/>SORT, IDCAMS, CICS"]
+    F --> G{"parity<br/>COBOL vs Java<br/>byte compare"}
+    G -->|equal| H["Evidence report"]
+    G -->|differs| I["Field-level diff<br/>back to repair"]
 ```
 
 ## See it run
