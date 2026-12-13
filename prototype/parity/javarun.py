@@ -65,9 +65,7 @@ def build() -> Path:
     STAMP.unlink(missing_ok=True)
     cmd = [mvn, "-B", "-q", "package", "-DskipTests"]
     try:
-        proc = subprocess.run(
-            cmd, cwd=JAVA, capture_output=True, text=True, timeout=BUILD_TIMEOUT
-        )
+        proc = subprocess.run(cmd, cwd=JAVA, capture_output=True, text=True, timeout=BUILD_TIMEOUT)
     except subprocess.TimeoutExpired as e:
         raise ParityError(f"mvn package timed out after {BUILD_TIMEOUT}s") from e
     if proc.returncode != 0 or not RUNTIME_JAR.is_file() or not APP_JAR.is_file():
