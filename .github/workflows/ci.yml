@@ -59,4 +59,4 @@ jobs:
         run: pytest -q
       - name: verify COBOL vs Java
         if: hashFiles('prototype/parity/compare.py') != ''
-        run: parity gen CBACT04C && parity verify CBACT04C && parity faults CBACT04C
+        run: parity demo CBACT04C  # reference + replayed AI translation + faults + report; exit 0 only if EQUIVALENT
