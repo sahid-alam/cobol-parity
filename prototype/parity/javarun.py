@@ -13,6 +13,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -131,46 +132,69 @@ def _env(extra: dict[str, str]) -> dict[str, str]:
     return env | {"LC_ALL": "C"} | extra
 
 
+def dataset_digest(program: str, dataset: str) -> str:
+    """Hash of every file in the dataset dir: a run must never change its inputs."""
+    h = hashlib.sha256()
+    for p in sorted(paths.dataset_dir(program, dataset).rglob("*")):
+        if p.is_file():
+            h.update(f"{p.name}\n".encode())
+            h.update(hashlib.sha256(p.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def check_unchanged(program: str, dataset: str, before: str, who: str) -> None:
+    if dataset_digest(program, dataset) != before:
+        raise ParityError(f"{who} changed the input files of dataset {dataset!r}: regenerate it")
+
+
 def run(program: str, dataset: str, impl: str = "reference") -> RunResult:
-    """Run one Java implementation on one dataset. A non-zero rc (abend, crash) is a result."""
+    """Run one Java implementation on one dataset. A non-zero rc (abend, crash) is a result.
+
+    Like cobol.run, the program only ever sees copies: inputs are copied into a fresh temp dir
+    outside out/, the DD names point there, and the outputs are copied back to the run dir.
+    """
     spec = paths.load_spec(program)
     build()
     src = paths.dataset_dir(program, dataset)
     if not src.is_dir():
         raise ParityError(f"no dataset {dataset!r} for {program} (run gen first)")
     side = f"java:{impl}"
-    out_dir = paths.run_dir(program, dataset, side)
-    shutil.rmtree(out_dir, ignore_errors=True)
-    work = out_dir / "work"  # cwd: anything the program writes by accident stays here
-    work.mkdir(parents=True)
-    env: dict[str, str] = {}
-    outputs: dict[str, Path] = {}
-    for f in spec["files"]:
-        if f["role"] in ("input", "in-out"):
-            infile = src / f"{f['name']}.txt"
-            if not infile.is_file():
-                raise ParityError(f"dataset {dataset!r} has no {infile.name}")
-            env[f["dd"]] = str(infile)
-        if "output" in f:
-            outputs[f["name"]] = out_dir / f["output"]
-            env[f.get("java_output_env", f["dd"])] = str(outputs[f["name"]])
     cmd = [_tool("java"), *JVM_FLAGS, "-cp", _classpath(program, impl), _main_class(program)]
     cmd.append(spec["parm_date"])
-    start = time.perf_counter()
-    try:
-        proc = subprocess.run(
-            cmd, env=_env(env), cwd=work, capture_output=True, timeout=RUN_TIMEOUT
-        )
-    except subprocess.TimeoutExpired as e:
-        raise ParityError(f"java {impl} timed out after {RUN_TIMEOUT}s on {dataset}") from e
-    seconds = time.perf_counter() - start
-    if proc.returncode < 0:
-        err = proc.stderr.decode(errors="replace")
-        raise ParityError(f"java {impl} killed by signal {-proc.returncode}:\n{err}")
-    for path in outputs.values():
-        if not path.is_file():  # an output the program never opened is reported as empty
-            path.write_bytes(b"")
-    shutil.rmtree(work, ignore_errors=True)
+    out_dir = paths.run_dir(program, dataset, side)
+    shutil.rmtree(out_dir, ignore_errors=True)
+    out_dir.mkdir(parents=True)
+    before = dataset_digest(program, dataset)
+    outputs: dict[str, Path] = {}
+    with tempfile.TemporaryDirectory(prefix="parity-java-") as t:
+        tmp = Path(t)
+        env: dict[str, str] = {}
+        for f in spec["files"]:
+            if f["role"] in ("input", "in-out"):
+                infile = src / f"{f['name']}.txt"
+                if not infile.is_file():
+                    raise ParityError(f"dataset {dataset!r} has no {infile.name}")
+                env[f["dd"]] = str(shutil.copyfile(infile, tmp / infile.name))
+            if "output" in f:
+                env[f.get("java_output_env", f["dd"])] = str(tmp / f["output"])
+        start = time.perf_counter()
+        try:
+            proc = subprocess.run(
+                cmd, env=_env(env), cwd=tmp, capture_output=True, timeout=RUN_TIMEOUT
+            )
+        except subprocess.TimeoutExpired as e:
+            raise ParityError(f"java {impl} timed out after {RUN_TIMEOUT}s on {dataset}") from e
+        seconds = time.perf_counter() - start
+        if proc.returncode < 0:
+            err = proc.stderr.decode(errors="replace")
+            raise ParityError(f"java {impl} killed by signal {-proc.returncode}:\n{err}")
+        for f in spec["files"]:
+            if "output" in f:
+                produced, dest = tmp / f["output"], out_dir / f["output"]
+                # an output the program never opened is reported as empty, as in cobol.run
+                dest.write_bytes(produced.read_bytes() if produced.is_file() else b"")
+                outputs[f["name"]] = dest
+    check_unchanged(program, dataset, before, f"java {impl}")
     stdout = out_dir / "stdout.txt"
     stdout.write_bytes(proc.stdout)
     (out_dir / "stderr.txt").write_bytes(proc.stderr)

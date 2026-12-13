@@ -150,6 +150,8 @@ EDGE_DISC = [
     ("GRPA", "02", 1, "15.00"),  # GRPA has no 01/0003 row: per-key DEFAULT fallback
     ("GRPA", "02", 2, "0.00"),
     ("GRPA", "02", 3, "3000.00"),  # with -400000000.00 -> monthly interest overflows to -0.00
+    ("GRPB", "01", 1, "1200.00"),  # with GRPB 01/0002: interest of both signs, one overflowing
+    ("GRPB", "01", 2, "9999.99"),
     ("GRPMAX", "01", 1, "9999.99"),
     ("GRPMAX", "01", 2, "9999.99"),
     ("GRPMAX", "01", 3, "9999.99"),
@@ -167,7 +169,8 @@ EDGE_ACCOUNTS = [
     (8, "GRPMAX", "-9666700000.36", "2.00", "-3.00"),
     (9, "GRPA", "-9999999990.00", "4.00", "-6.00"),
     (10, "GRPA", "77.00", "7.00", "-7.00"),
-    (11, "GRPA", "500.00", "11.11", "-22.22"),
+    (11, "GRPB", "100.00", "12.00", "-13.00"),
+    (12, "GRPA", "500.00", "11.11", "-22.22"),
 ]
 MAX_BAL = "999999999.99"
 EDGE_TCAT = [
@@ -195,7 +198,9 @@ EDGE_TCAT = [
     (9, "02", 3, "-400000000.00"),
     (10, "01", 2, "500.00"),
     (10, "02", 2, "250.00"),
-    (11, "01", 1, "100.05"),
+    (11, "01", 1, "500000000.00"),
+    (11, "01", 2, "-" + MAX_BAL),
+    (12, "01", 1, "100.05"),
 ]
 OVF = "333324999.91"  # 999999999.99 * 9999.99 / 1200 = 8333324999.9166.. -> high digit dropped
 EDGE_TX = [
@@ -219,7 +224,9 @@ EDGE_TX = [
     (8, "-" + OVF),
     (9, "-18.99"),
     (9, "-0.00"),  # TRAN-AMT stored 00000000000p (MOVE keeps the sign, fact 14)
-    (11, "1.58"),
+    (11, "500000000.00"),
+    (11, "-" + OVF),
+    (12, "1.58"),
 ]
 EDGE_FINAL = {
     1: ("1021.78", "0.00", "0.00"),
@@ -232,7 +239,8 @@ EDGE_FINAL = {
     8: ("-0.00", "0.00", "0.00"),  # stored 00000000000p: negative zero (fact 4)
     9: ("-8.99", "0.00", "0.00"),
     10: ("77.00", "0.00", "0.00"),
-    11: ("500.00", "11.11", "-22.22"),
+    11: ("166675100.09", "0.00", "0.00"),
+    12: ("500.00", "11.11", "-22.22"),
 }
 EDGE_CASES = [
     ("trunc-boundary", [1], "1234.56 x 18.99 / 1200 = 19.536912 -> 19.53 (no ROUNDED)"),
@@ -249,7 +257,11 @@ EDGE_CASES = [
     ("zero-rate-only", [10], "every row has rate 0.00: no transaction, account still updated"),
     ("default-fallback", [1], "GRPA has no 01/0003: DEFAULT 30.00 used, 40.00 -> 1.00"),
     ("default-fallback", [2], "GRPX not in DISCGRP: DEFAULT 24.00 and 12.00 used"),
-    ("multi-category", [1, 2, 3, 5, 7, 8, 9, 10], "several category rows per account, one total"),
+    (
+        "multi-category",
+        [1, 2, 3, 5, 7, 8, 9, 10, 11],
+        "several category rows per account, one total",
+    ),
     ("overflow-monthly-int", [3], f"8333324999.9166.. into S9(9)V99 -> {OVF}"),
     ("overflow-monthly-int", [8], f"-8333324999.9166.. into S9(9)V99 -> -{OVF}"),
     ("overflow-total-int", [3], "4 x 333324999.91 = 1333299999.64 -> 333299999.64"),
@@ -268,10 +280,21 @@ EDGE_CASES = [
         "-400000000.00 x 3000.00 / 1200 = -1000000000.00 -> WS-MONTHLY-INT -0.00 (00000000000p);"
         " MOVE to TRAN-AMT keeps the sign, decode-then-encode would drop it",
     ),
+    (
+        "overflow-mixed-sign",
+        [11],
+        f"500000000.00 + -{OVF} (the high digit of -8333324999.91 dropped first) ="
+        " 166675000.09 total, balance 166675100.09; adding the untruncated monthly interest"
+        " to WS-TOTAL-INT would give -833324999.91 (same-sign overflows hide that mistake)",
+    ),
     ("trunc-to-zero", [5], "-0.01 x 18.99 / 1200 = -0.000158 -> 0.00, transaction still written"),
-    ("cycle-reset", [1, 2, 3, 4, 5, 7, 8, 9, 10], "updated accounts get cycle credit/debit 0.00"),
+    (
+        "cycle-reset",
+        [1, 2, 3, 4, 5, 7, 8, 9, 10, 11],
+        "updated accounts get cycle credit/debit 0.00",
+    ),
     ("no-activity", [6], "account without category rows is not rewritten"),
-    ("last-account", [11], "1.58 written but the account is never updated (fact 6)"),
+    ("last-account", [12], "1.58 written but the account is never updated (fact 6)"),
 ]
 
 

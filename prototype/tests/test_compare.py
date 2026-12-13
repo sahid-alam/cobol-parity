@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from parity import compare, gen, layout, paths, zoned
+from parity import cli, compare, gen, layout, paths, report, zoned
 from parity.model import ParityError, RunResult
 
 P = "CBACT04C"
@@ -148,6 +148,14 @@ def test_malformed_java_timestamp_is_a_difference(tmp_path, fake_layout, bad):
     assert (d.field, d.cobol, d.java) == ("TRAN-PROC-TS", TS.decode(), bad.decode("latin-1"))
 
 
+def test_java_timestamps_must_be_equal_where_cobol_s_are(tmp_path, fake_layout):
+    later = b"2026-12-13-10.11.12.350000"  # the clock read twice
+    (d,) = pair(tmp_path, [tx()], [tx(ts2=later)]).diffs
+    assert (d.field, d.java) == ("TRAN-PROC-TS", later.decode())
+    # COBOL's own stamps differ: Java's may too
+    assert pair(tmp_path / "2", [tx(ts2=later)], [tx(ts=b"1999-01-02-03.04.05.060000")]).ok
+
+
 def test_unknown_dataset_is_an_error(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "OUT", tmp_path)
     with pytest.raises(ParityError, match="no datasets"):
@@ -180,3 +188,18 @@ def test_reference_matches_cobol_on_every_dataset(tmp_path, monkeypatch):
     assert edge.files["transact"].records_equal == len(gen.EDGE_TX) > 0
     assert edge.files["acctdata"].records_equal == len(gen.EDGE_ACCOUNTS)
     assert by_name["edge-empty"].files["transact"].records_cobol == 0
+
+
+@pytest.mark.skipif(not TOOLS, reason="needs cobc, java, javac and mvn on PATH")
+def test_cli_verify_end_to_end(tmp_path, monkeypatch, capsys):
+    """The path judges run: `parity verify` with its own loop, results saved as JSON."""
+    if not paths.resolve(paths.load_spec(P)["copybooks"]).is_dir():
+        pytest.skip("CardDemo submodule missing: git submodule update --init")
+    monkeypatch.setattr(paths, "OUT", tmp_path)
+    gen.generate(P, count=2, seed=7)
+    assert cli.main(["--no-color", "verify", P]) == 0
+    assert "EQUIVALENT" in capsys.readouterr().out
+    results = report.load_results(P, "verify-reference")
+    assert sorted(r["dataset"] for r in results) == paths.datasets(P)
+    assert all(report.comparison_ok(r) for r in results)
+    assert sum(report.compared(s) for r in results for s in r["files"].values()) > 0

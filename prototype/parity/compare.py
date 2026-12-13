@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import datetime
+from itertools import pairwise
 
 from parity import cobol, javarun, layout, paths
 from parity.model import Comparison, FieldDiff, FileStats, ParityError, RunResult
@@ -58,11 +59,15 @@ def _record_diffs(
         for i in range(max(len(cob), len(jav)))
         if i not in masked and cob[i : i + 1] != jav[i : i + 1]
     }
-    for a, b, _ in masks:  # masked, but a malformed Java timestamp is still a difference
-        for m in TIMESTAMP.finditer(cob[a:b]):
-            lo, hi = a + m.start(), a + m.end()
+    for a, b, _ in masks:  # masked, but the Java timestamps must still be well formed ...
+        stamps = [(a + m.start(), a + m.end()) for m in TIMESTAMP.finditer(cob[a:b])]
+        for lo, hi in stamps:
             if not _valid_timestamp(jav[lo:hi]):
                 bad.update(range(lo, hi))
+        # ... and equal where COBOL's are (one clock reading, moved to both fields)
+        for (lo1, hi1), (lo2, hi2) in pairwise(stamps):
+            if cob[lo1:hi1] == cob[lo2:hi2] and jav[lo1:hi1] != jav[lo2:hi2]:
+                bad.update(range(lo2, hi2))
     out = []
     for f in fields or []:
         span = set(range(f.offset, f.offset + f.length))
@@ -171,8 +176,18 @@ def dataset_names(program: str, datasets: list[str] | None = None) -> list[str]:
 def verify(
     program: str, impl: str = "reference", datasets: list[str] | None = None
 ) -> list[Comparison]:
-    """Run COBOL and Java (`impl`, already compiled unless reference) on every dataset."""
+    """Run COBOL and Java (`impl`, already compiled unless reference) on every dataset.
+
+    The library entry point (package F's repair loop); `parity verify` runs the same steps."""
     names = dataset_names(program, datasets)
     cobol.build(program)
     javarun.build()
-    return [compare(program, cobol.run(program, n), javarun.run(program, n, impl)) for n in names]
+    return [compare(program, run_cobol(program, n), javarun.run(program, n, impl)) for n in names]
+
+
+def run_cobol(program: str, dataset: str) -> RunResult:
+    """cobol.run, guarded: the run must leave the dataset's files unchanged."""
+    before = javarun.dataset_digest(program, dataset)
+    result = cobol.run(program, dataset)
+    javarun.check_unchanged(program, dataset, before, "the COBOL run")
+    return result

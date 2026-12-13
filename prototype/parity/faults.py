@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from parity import cobol, compare, javarun, paths
-from parity.model import Fault, FaultResult, ParityError
+from parity.model import Fault, FaultResult, FieldDiff, ParityError
 
 PROGRAM = "CBACT04C"
 
@@ -201,6 +201,23 @@ _SUITE: dict[str, tuple[Fault, list[tuple[str, str]]]] = {
                 )
             ],
         ),
+        (
+            Fault(
+                "F12",
+                "Monthly interest added to the total before its S9(9)V99 fit",
+                "overflow",
+                "The AI keeps the monthly interest as a local BigDecimal (setScale only) and"
+                " adds that to WS-TOTAL-INT; only TRAN-AMT gets the overflow truncation. Same-sign"
+                " overflows hide it, mixed signs do not.",
+            ),
+            [
+                (
+                    "wsTotalInt.store(wsTotalInt.value().add(wsMonthlyInt.value()));",
+                    f"wsTotalInt.store(wsTotalInt.value().add({_QUOTIENT}"
+                    ".setScale(2, java.math.RoundingMode.DOWN)));",
+                )
+            ],
+        ),
     ]
 }
 
@@ -239,20 +256,22 @@ def apply(program: str, fault_id: str) -> Path:
     return out
 
 
-def _detail(c) -> str:
+def _caught(fault: Fault, c) -> FaultResult:
+    """A record-count mismatch leads (shifted records make every later field look wrong)."""
+    counts = [(n, s) for n, s in c.files.items() if s.records_cobol != s.records_java]
+    parts = [f"{n} records {s.records_cobol} vs {s.records_java}" for n, s in counts]
     if c.diffs:
-        what = f"{len(c.diffs)} field difference{'s' * (len(c.diffs) != 1)}"
-    elif c.rc_cobol != c.rc_java:
-        what = f"exit code {c.rc_cobol} vs {c.rc_java}"
-    elif not c.stdout_equal:
-        what = "stdout differs"
-    else:
-        what = ", ".join(
-            f"{name} records {s.records_cobol} vs {s.records_java}"
-            for name, s in c.files.items()
-            if s.records_cobol != s.records_java
-        )
-    return f"caught on {c.dataset}: {what}"
+        parts.append(f"{len(c.diffs)} field difference{'s' * (len(c.diffs) != 1)}")
+    if c.rc_cobol != c.rc_java:
+        parts.append(f"exit code {c.rc_cobol} vs {c.rc_java}")
+    if not c.stdout_equal and not c.diffs:
+        parts.append("stdout differs")
+    first = c.diffs[0] if c.diffs else None
+    if counts:
+        n, s = counts[0]
+        at = min(s.records_cobol, s.records_java)
+        first = FieldDiff(n, at, "record count", 0, 0, str(s.records_cobol), str(s.records_java))
+    return FaultResult(fault, True, first, f"caught on {c.dataset}: {'; '.join(parts)}")
 
 
 def run_faults(program: str, datasets: list[str] | None = None) -> list[FaultResult]:
@@ -275,11 +294,11 @@ def run_faults(program: str, datasets: list[str] | None = None) -> list[FaultRes
         result = FaultResult(fault, False, None, f"no difference on {len(names)} datasets")
         for name in names:
             if name not in cobol_runs:
-                cobol_runs[name] = cobol.run(program, name)
+                cobol_runs[name] = compare.run_cobol(program, name)
             java = javarun.run(program, name, f"fault-{fault.id}")
             c = compare.compare(program, cobol_runs[name], java)
             if not c.ok:
-                result = FaultResult(fault, True, c.diffs[0] if c.diffs else None, _detail(c))
+                result = _caught(fault, c)
                 break
         results.append(result)
     return results

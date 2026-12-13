@@ -48,25 +48,38 @@ def datasets(tmp_path_factory):
         yield
 
 
+DESC = "Int. for a/c 00000000001"
+# fault -> (file, record, field, COBOL, Java) of the first difference on `edge`
+FIRST_DIFF = {
+    "F1": ("transact", 0, "TRAN-AMT", "00000001953", "00000001954"),
+    "F2": ("transact", 11, "TRAN-AMT", "00000000633", "00000000632"),
+    "F3": ("acctdata", 11, "ACCT-CURR-BAL", "000000050000", "000000050158"),
+    "F4": ("transact", 20, "record count", "23", "20"),
+    "F5": ("acctdata", 0, "ACCT-CURR-CYC-CREDIT", "000000000000", "000000077700"),
+    "F6": ("acctdata", 2, "ACCT-CURR-BAL", "033329999964", "333329999964"),
+    "F7": ("transact", 0, "TRAN-DESC", DESC + "\x00" * 76, DESC + " " * 76),
+    "F8": ("transact", 19, "TRAN-AMT", "0000000000p", "00000000000"),
+    "F9": ("transact", 3, "TRAN-AMT", "0000000246x", "00000002468"),
+    "F10": ("transact", 23, "record count", "23", "27"),
+    "F11": ("transact", 0, "TRAN-ID", "2022071800000001", "202207180000001\x00"),
+    "F12": ("acctdata", 10, "ACCT-CURR-BAL", "016667510009", "08333248999q"),
+}
+
+
 def test_every_fault_is_caught(datasets):
     results = faults.run_faults(P)
     assert [r.fault.id for r in results] == [f.id for f in faults.FAULTS]
+    assert sorted(FIRST_DIFF) == sorted(f.id for f in faults.FAULTS)
     for r in results:
         assert r.caught, r
-        assert r.first_diff is not None, r  # every planted mistake shows a field difference
-        assert r.detail.startswith("caught on ")
-    by_id = {r.fault.id: r.first_diff for r in results}
-    assert (by_id["F1"].field, by_id["F1"].cobol, by_id["F1"].java) == (
-        "TRAN-AMT",
-        "00000001953",
-        "00000001954",
-    )
-    assert (by_id["F8"].field, by_id["F8"].cobol, by_id["F8"].java) == (
-        "TRAN-AMT",
-        "0000000000p",
-        "00000000000",
-    )
-    assert by_id["F3"].field == "ACCT-CURR-BAL" and by_id["F3"].file == "acctdata"
+        assert r.detail.startswith("caught on edge: "), r
+        d = r.first_diff
+        assert (d.file, d.record, d.field, d.cobol, d.java) == FIRST_DIFF[r.fault.id], r
+    counts = {r.fault.id for r in results if r.first_diff.field == "record count"}
+    assert counts == {"F4", "F10"}
+    for fid in counts:  # a count mismatch leads the detail
+        detail = next(r.detail for r in results if r.fault.id == fid)
+        assert detail.startswith("caught on edge: transact records 23 vs ")
 
 
 def test_edge_alone_catches_every_fault(datasets):

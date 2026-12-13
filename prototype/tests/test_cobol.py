@@ -186,14 +186,15 @@ def test_edge_business_results(env):
     assert by_acct[8] == [-ovf] * 4  # negative monthly-int overflow
     assert by_acct[9] == [Decimal("-18.99"), Decimal("-0.00")]
     assert by_acct[9][1].is_signed()  # -1000000000.00 overflows to 00000000000p (fact 14)
-    assert by_acct[11] == [Decimal("1.58")]  # last account: interest is still written
+    assert by_acct[11] == [Decimal("500000000.00"), -ovf]  # mixed signs, one overflowing
+    assert by_acct[12] == [Decimal("1.58")]  # last account: interest is still written
     assert 6 not in by_acct and 10 not in by_acct  # no activity / every rate 0.00
     assert txs[10][132:143] == b"00000000000"  # truncated -0.00 is stored without a sign
-    assert [t[:16] for t in txs] == [f"2022071800{i:06d}".encode() for i in range(1, 22)]
+    assert [t[:16] for t in txs] == [f"2022071800{i:06d}".encode() for i in range(1, 24)]
 
     final = {r_[:11]: r_ for r_ in records(r.outputs["acctdata"], 300)}
     before = {line[:11]: line for line in input_lines("edge", "acctdata")}
-    assert final[b"00000000011"] == before[b"00000000011"]  # last account: byte-identical
+    assert final[b"00000000012"] == before[b"00000000012"]  # last account: byte-identical
     assert final[b"00000000006"] == before[b"00000000006"]  # no activity: byte-identical
     bal = {int(k): v[12:24] for k, v in final.items()}
     assert bal[3] == b"033329999964"  # 333299999.64
@@ -201,7 +202,8 @@ def test_edge_business_results(env):
     assert bal[8] == b"00000000000p"  # -10000000000.00 -> negative zero, the sign survives
     assert bal[9] == b"00000000089y"  # -8.99
     assert bal[10] == before[b"00000000010"][12:24]  # +0.00 added
-    for acct in (1, 2, 3, 4, 5, 7, 8, 9, 10):
+    assert bal[11] == b"016667510009"  # 166675100.09; untruncated monthly-int would give -8333..
+    for acct in (1, 2, 3, 4, 5, 7, 8, 9, 10, 11):
         key = f"{acct:011d}".encode()
         new, old = final[key], before[key]
         assert new[78:102] == b"0" * 24  # cycle credit and debit zeroed
